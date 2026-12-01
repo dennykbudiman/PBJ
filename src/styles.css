@@ -27,6 +27,8 @@
 
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; }
+/* iPad/iPhone Safari enlarges small text by itself (also on paper): keep the sizes as written (153) */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body { margin: 0; font-family: var(--font); color: var(--ink); background: var(--bg); font-size: 13px; -webkit-font-smoothing: antialiased; }
 a { color: var(--link); text-decoration: none; }
 a:hover { color: var(--link-hover); }
@@ -1066,7 +1068,7 @@ tr.totalrow td { border-top: 2px solid var(--line); }
 
 /* ---------- 153 · Tagihan PT on paper ---------- */
 @media print {
-  /* each PT on its own page (switch on the tab); the first one follows the title */
+  /* each book on its own page (switch on the tab); the first one follows the title */
   section.pt-newpage ~ section.pt-newpage { break-before: page; }
   /* the group heads on screen are repeated (with the total) in each table's caption row, which stays with the table */
   .pt-card .pt-grouphead { display: none !important; }
