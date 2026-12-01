@@ -1,12 +1,13 @@
 import React, { useEffect, useState } from 'react'
-import { Button, Input, Modal, Notice, Select, Textarea, useConfirm } from '../../components/ui'
+import { Button, Input, Modal, Notice, Select, Textarea, Toggle, useConfirm } from '../../components/ui'
+import { useAuth } from '../../context/AuthContext'
 import { confirmKm } from '../../lib/mileage'
 import { supabase, errorText, writeRow } from '../../lib/supabase'
 import { useT } from '../../lib/i18n'
 import { jobNo, km as kmText, num, readAmount } from '../../lib/format'
 import { FUEL_TYPES, VEHICLE_TYPES, formatPlate, normalizePlate, normalizeVin } from '../../lib/customers'
 
-const EMPTY = { customer_id: '', plate: '', year: '', make: '', model: '', vin: '', type: '', fuel_type: '', mileage_km: '', status: 'active', notes: '', driver_name: '', driver_phone: '' }
+const EMPTY = { customer_id: '', plate: '', year: '', make: '', model: '', vin: '', type: '', fuel_type: '', mileage_km: '', status: 'active', notes: '', driver_name: '', driver_phone: '', counts: true }
 
 // Add or edit a vehicle. The owning company is chosen when adding; after that it
 // only changes through "Transfer to another PT", which keeps the ownership history.
@@ -18,6 +19,9 @@ export default function VehicleForm({ open, vehicle, customers, vehicles, defaul
   const [msg, setMsg] = useState(null)
   const editing = Boolean(vehicle)
   const [confirm, confirmEl] = useConfirm()
+  // shop supplies (152): whether the vehicle counts in the month-end split; only the Owner or an Admin changes it
+  const { roleName } = useAuth()
+  const ownerAdmin = roleName === 'Owner' || roleName === 'Admin'
 
   useEffect(() => {
     if (!open) return
@@ -27,7 +31,7 @@ export default function VehicleForm({ open, vehicle, customers, vehicles, defaul
       customer_id: vehicle.customer_id, plate: vehicle.plate || '', year: vehicle.year ? String(vehicle.year) : '', make: vehicle.make || '',
       model: vehicle.model || '', vin: vehicle.vin || '', type: vehicle.type || '', fuel_type: vehicle.fuel_type || '',
       mileage_km: vehicle.mileage_km == null ? '' : num(vehicle.mileage_km), status: vehicle.status, notes: vehicle.notes || '',
-      driver_name: vehicle.driver_name || '', driver_phone: vehicle.driver_phone || '',
+      driver_name: vehicle.driver_name || '', driver_phone: vehicle.driver_phone || '', counts: vehicle.counts_for_supplies !== false,
     } : { ...EMPTY, customer_id: defaultCustomerId || '' })
   }, [open, vehicle, defaultCustomerId])
 
@@ -70,10 +74,16 @@ export default function VehicleForm({ open, vehicle, customers, vehicles, defaul
     // read back through the view (the table keeps the vehicle notes to itself, migration 133)
     const res = editing
       ? await writeRow('vehicles', row, vehicle.id)
-      : await writeRow('vehicles', { ...row, customer_id: f.customer_id })
+      : await writeRow('vehicles', { ...row, customer_id: f.customer_id, ...(ownerAdmin && !f.counts ? { counts_for_supplies: false } : {}) })
+    if (res.error) { setBusy(false); return setMsg(errorText(res.error, t)) }
+    let saved = res.data
+    if (editing && ownerAdmin && saved && f.counts !== (saved.counts_for_supplies !== false)) {
+      const r = await supabase.rpc('set_vehicle_supplies_count', { p_vehicle: saved.id, p_counts: f.counts })
+      if (r.error) { setBusy(false); return setMsg(errorText(r.error, t)) }
+      saved = { ...saved, counts_for_supplies: f.counts }
+    }
     setBusy(false)
-    if (res.error) return setMsg(errorText(res.error, t))
-    onSaved(res.data)
+    onSaved(saved)
   }
 
   const lowered = editing && vehicle.mileage_km != null && readAmount(f.mileage_km) !== null && readAmount(f.mileage_km) < vehicle.mileage_km
@@ -122,6 +132,12 @@ export default function VehicleForm({ open, vehicle, customers, vehicles, defaul
         <Input label={t('drv.name')} value={f.driver_name} onChange={set('driver_name')} maxLength={120} />
         <Input label={t('drv.phone')} value={f.driver_phone} onChange={set('driver_phone')} maxLength={40} inputMode="tel" placeholder="0812-…" />
         <Textarea fieldClass={editing ? '' : 'span2'} label={t('veh.notes')} value={f.notes} onChange={set('notes')} rows={2} />
+        {ownerAdmin && (
+          <div className="field span2">
+            <Toggle checked={f.counts} onChange={(v) => setF((x) => ({ ...x, counts: v }))} label={t('u152.vehCounts')} />
+            <div className="hint" style={{ marginTop: 2 }}>{t('u152.vehCountsHint')}</div>
+          </div>
+        )}
       </div>
     </Modal>
     {confirmEl}

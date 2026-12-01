@@ -605,7 +605,7 @@ span.seg-btn { cursor: default; }
 .cal-main { min-width: 0; }
 
 .tgrid { padding: 0; overflow: hidden; }
-.tgrid-head { display: grid; grid-template-columns: 54px repeat(var(--cols), minmax(110px, 1fr)); border-bottom: 1px solid var(--line); background: var(--head-bg); overflow: hidden; }
+.tgrid-head { display: grid; grid-template-columns: 54px repeat(var(--cols), minmax(110px, 1fr)); border-bottom: 1px solid var(--line); background: var(--head-bg); }
 .tgrid-colhead { padding: 9px 8px; font-size: 12px; display: flex; align-items: center; justify-content: center; gap: 6px; border-left: 1px solid var(--line-soft); text-align: center; min-width: 0; }
 .tgrid-colhead b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tgrid-colhead.today { background: var(--accent-soft); }
@@ -614,6 +614,10 @@ span.seg-btn { cursor: default; }
 .tgrid-body { display: grid; grid-template-columns: 54px repeat(var(--cols), minmax(110px, 1fr)); position: relative; min-width: calc(54px + var(--cols) * 110px); }
 .tgrid-head { min-width: calc(54px + var(--cols) * 110px); }
 .tgrid-gutter { position: relative; }
+/* 152: heads inside the scroll box, sticky at the top; the hour column sticky on the left */
+.tgrid-scroll > .tgrid-head { position: sticky; top: 0; z-index: 6; }
+.tgrid-head > .tgrid-gutter { position: sticky; left: 0; z-index: 7; background: var(--head-bg); align-self: stretch; }
+.tgrid-body > .tgrid-gutter { position: sticky; left: 0; z-index: 5; background: var(--card); }
 .tgrid-hour { position: absolute; right: 8px; transform: translateY(-50%); font-size: 10.5px; color: var(--faint); font-weight: 700; }
 .tgrid-hour:first-child { transform: none; }
 .tgrid-col { position: relative; border-left: 1px solid var(--line-soft); }

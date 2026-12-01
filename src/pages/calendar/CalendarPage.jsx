@@ -304,6 +304,9 @@ function TimeGrid({ columns, byTech, appts, label, staff, canEdit, today, allHou
 
   return (
     <div className="tgrid card" style={{ '--cols': columns.length }}>
+      {/* the date heads sit inside the scroll box, sticky at the top, so they slide sideways with the days on a phone
+          (152, Denny 21 Nov); the hour column stays on the left */}
+      <div className="tgrid-scroll" ref={scroller}>
       <div className="tgrid-head">
         <div className="tgrid-gutter" />
         {columns.map((c) => (
@@ -313,7 +316,6 @@ function TimeGrid({ columns, byTech, appts, label, staff, canEdit, today, allHou
           </div>
         ))}
       </div>
-      <div className="tgrid-scroll" ref={scroller}>
         <div className="tgrid-body" style={{ height: px(hi) }}>
           <div className="tgrid-gutter">
             {hourMarks.map((m) => <div key={m} className="tgrid-hour" style={{ top: px(m) }}>{clock(m, lang)}</div>)}

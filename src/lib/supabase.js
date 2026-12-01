@@ -135,6 +135,10 @@ const DB_PATTERNS = [
   [/^Receive or cancel the open PO lines before invoicing: (.+)$/, 'db:openPoLines'],
   [/^Parts on the shelf belong to another book: (.+)$/, 'db:leftoverOther'],
   [/^"(.+)" is already on the job$/, 'db:onJobAlready'],
+  [/^Shop supplies of (.+) already have payments: remove the payments first$/, 'db:suppliesLocked'],
+  [/^Shop supplies are entered from (.+); earlier purchases were settled outside the app$/, 'db:suppliesFrom'],
+  [/^Unknown PT "(.+)": pick the PT and book from the list$/, 'db:suppliesUnknownPt'],
+  [/^Choose a month from (.+) up to this month$/, 'db:suppliesMonth'],
   [/^Nothing is left of "(.+)" on its PO to add$/, 'db:nothingLeftOnPo'],
   [/^Only ([\d.,]+) of this line went onto the shelf, so only that much can be taken off$/, 'db:unreceiveLine'],
   [/^Only ([\d.,]+) can be taken off: paid or returned parts stay received$/, 'db:unreceivePaid'],
@@ -142,7 +146,8 @@ const DB_PATTERNS = [
 ]
 
 // Messages that end with an amount or number; matched by their start.
-const DB_PREFIXES = ['That is more than the balance due on this invoice', 'Payments received (Rp', 'This credit (Rp', 'Invoice number']
+const DB_PREFIXES = ['That is more than the balance due on this invoice', 'Payments received (Rp', 'This credit (Rp', 'Invoice number',
+  'That is more than this book still owes for this month (Rp']
 
 export const LOGO_BUCKET = 'shop-assets'
 

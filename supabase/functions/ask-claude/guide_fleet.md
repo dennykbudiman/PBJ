@@ -52,6 +52,7 @@ Armada saya, dengan tab: Pelanggan, Kendaraan, Jadwal servis, Repair order, Invo
 
 - Dasbor → **Tagihan bulanan** → periode (bawaan Bulan lalu), pembukuan (hanya pembukuan perusahaan yang ditautkan ke login Anda), Oli drum per bulan atau per drum habis → **Cetak** (atau **Cetak semua**).
 - Halaman 1 Ringkasan: invoice dari bengkel dan yang harus dibayar ke bengkel, yang dibayar ke tiap supplier (PO), oli drum (dibayar ke / diterima dari pembukuan lain), talangan sopir, total "Dibayar buku ini" (dan "Diterima buku ini"), tanda tangan bengkel dan kasir PT. Lalu Rincian per baris dengan kotak centang untuk dicocokkan dengan invoice, PO dan kertas drum.
+- Bahan bengkel bersama (sejak update 152): satu baris sebulan "Bahan bengkel – <bulan> · bayar ke <PT · pembukuan>": belanja bahan habis pakai bengkel (majun, sarung tangan, gemuk, dll.) bulan itu dibagi menurut jumlah kendaraan tiap pembukuan di akhir bulan ("n dari N kendaraan"). Rinciannya: nota belanja, jumlah kendaraan per pembukuan dan plat pembukuan Anda. Bulan yang belum selesai masih sementara.
 - Hanya lihat dan cetak; tanpa harga modal atau margin bengkel. Oli drum sebelum 2 Nov 2026 punya tagihan sendiri dari bengkel.
 - Tidak ada tombol Tagihan bulanan: login Anda belum diberi "Lihat tagihan & biaya"; minta bengkel.
 

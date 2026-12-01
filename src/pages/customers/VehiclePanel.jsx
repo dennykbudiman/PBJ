@@ -29,7 +29,7 @@ const TABS = ['overview', 'jobs', 'inspections']
 
 export default function VehiclePanel({ vehicle, customers, openJob, canEdit, onEdit, onClose, onChanged, onOpenCustomer, onDeleted }) {
   const navigate = useNavigate()
-  const { can, isOwner } = useAuth()
+  const { can, isOwner, isStaff } = useAuth()
   const { t, lang } = useT()
   const toast = useToast()
   const { timezone } = useShop()
@@ -81,6 +81,7 @@ export default function VehiclePanel({ vehicle, customers, openJob, canEdit, onE
           <div className="row wrap" style={{ gap: 6, marginTop: 6 }}>
             <Badge color={VEHICLE_STATUS_COLOR[vehicle.status]}>{t(`veh.st.${vehicle.status}`)}</Badge>
             {openJob && <Badge color="amber">{t('veh.openJob', { job: jobNo(openJob.job_number) })}</Badge>}
+            {isStaff && vehicle.counts_for_supplies === false && <Badge>{t('u152.vehNotCounted')}</Badge>}
           </div>
         </div>
         <div className="spacer" />

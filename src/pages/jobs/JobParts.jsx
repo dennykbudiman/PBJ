@@ -8,7 +8,12 @@ import { PoBadge } from '../inventory/bits'
 
 // Part and sublet lines on this job that could still be ordered: on pending or approved work and not already on a PO.
 // Sublet lines (outside work, 141) start unticked and with no supplier: not every one needs a PO.
-export function partCandidates(job, cat, t) {
+// Bulk oil (by the litre, taken from a drum) is never ticked by itself: its shelf count goes below zero on purpose
+// (152, item 55). A part with a selling price but no cost starts at price ÷ (1 + default markup), for logins that
+// see costs, noted to check (152, item 56).
+export const isBulkOil = (ci, drumItems) => !!ci && (['l', 'lt', 'ltr', 'liter', 'litre'].includes(String(ci.unit || '').trim().toLowerCase())
+  || !!drumItems?.has(ci.id))
+export function partCandidates(job, cat, t, { showCost = false, markup = 0, drumItems = null } = {}) {
   const live = new Set(job.services.filter((s) => s.approval_status === 'pending' || s.approval_status === 'approved').map((s) => s.id))
   return job.items.filter((l) => ['part', 'sublet'].includes(l.item_type) && live.has(l.service_id) && !l.po_item_id && !l.stock_deducted).map((l) => {
     if (l.item_type === 'sublet') {
@@ -19,13 +24,21 @@ export function partCandidates(job, cat, t) {
     }
     const ci = l.catalog_item_id ? cat.itemById[l.catalog_item_id] : null
     const st = ci?.track_inventory ? stockState(ci, cat.stockById[ci.id]) : null
-    // Ticked when the shelf can't cover it (or the part isn't stocked at all).
-    const short = st ? st.onHand < Number(l.qty) : true
+    // Ticked when the shelf can't cover it (or the part isn't stocked at all); bulk oil never by itself.
+    const oil = isBulkOil(ci, drumItems)
+    const short = oil ? false : st ? st.onHand < Number(l.qty) : true
+    let cost = Number(l.cost) || Number(ci?.cost) || 0
+    let guessed = false
+    const price = Number(l.price) || Number(ci?.price) || 0
+    if (!cost && showCost && price > 0) { cost = Math.round(price / (1 + (Number(markup) || 0) / 100)); guessed = true }
+    const notes = [st ? t('job.po.stockNote', { n: num(st.onHand, 2) }) : ci ? t('job.po.notTracked') : t('job.po.notInCatalog')]
+    if (oil) notes.push(t('u152.oilNote'))
+    if (guessed) notes.push(t('u152.costGuess'))
     return {
       key: l.id, ro_service_item_id: l.id, catalog_item_id: l.catalog_item_id, name: l.name, part_number: ci?.code || null,
-      cost: Number(l.cost) || Number(ci?.cost) || 0, core_cost: ci?.has_core ? Number(ci.core_cost) || 0 : 0, taxable: !!ci?.taxable,
+      cost, core_cost: ci?.has_core ? Number(ci.core_cost) || 0 : 0, taxable: !!ci?.taxable,
       qty: Number(l.qty), supplier_id: ci?.supplier_id || '', checked: short, line_type: 'part',
-      note: st ? t('job.po.stockNote', { n: num(st.onHand, 2) }) : ci ? t('job.po.notTracked') : t('job.po.notInCatalog'),
+      note: notes.join(' · '),
     }
   })
 }

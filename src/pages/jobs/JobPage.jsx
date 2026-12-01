@@ -44,6 +44,13 @@ export default function JobPage({ id }) {
     if (isFleet) supabase.rpc('fleet_can', { p_what: 'decide' }).then(({ data }) => setFleetDecide(data !== false))
   }, [isFleet])
   const { settings } = useShop()
+  // catalog parts with a drum (bulk oil): never ticked by themselves in Pesan part (152, item 55)
+  const [drumItems, setDrumItems] = useState(null)
+  useEffect(() => {
+    let live = true
+    supabase.from('oil_drums').select('catalog_item_id').then(({ data }) => { if (live) setDrumItems(new Set((data || []).map((d) => d.catalog_item_id))) })
+    return () => { live = false }
+  }, [])
   const { job, error, missing, reload } = useJobData(id)
   const { data: cat, reload: reloadCat } = useCatalogData()
   const staff = useStaff()
@@ -103,7 +110,7 @@ export default function JobPage({ id }) {
   const canRefund = can('refund_payments')
   // Parts are ordered from an open estimate by whoever manages inventory; deliveries land on the shelf.
   const canOrder = can('manage_inventory') && !invoiced && !closed
-  const candidates = canOrder ? partCandidates(job, cat, t) : []
+  const candidates = canOrder ? partCandidates(job, cat, t, { showCost, markup: settings?.default_markup_pct, drumItems }) : []
   // PO lines not on the job yet can be put on it by whoever edits jobs and orders parts (141)
   const canAddFromPo = canOrder && canEdit
   const open = (kind, extra = {}) => setModal({ kind, ...extra })

@@ -19,6 +19,8 @@ const n = (x) => Number(x) || 0
 const sum = (xs, f) => xs.reduce((a, x) => a + n(f(x)), 0)
 const Tick = () => <span className="st-tick" aria-hidden="true" />
 const short = (oil) => String(oil || '').replace(/^Oli (mesin|perseneling|gardan) bulk /i, '')
+// "November 2026" (in the paper's language)
+const monthName = (m, lang) => new Date(`${String(m).slice(0, 7)}-01T00:00:00Z`).toLocaleDateString(lang === 'en' ? 'en-GB' : 'id-ID', { month: 'long', year: 'numeric', timeZone: 'UTC' })
 
 export function buildStatement(s) {
   const lines = s.lines || []
@@ -54,6 +56,10 @@ export function buildStatement(s) {
       owed.set(k, g)
     }
   }
+  // shop supplies shared by vehicle count (152): one line per month and PT · book, both ways; totals use what is still open
+  const sup = s.supplies || []
+  const supOwes = sup.filter((x) => x.direction === 'owes')
+  const supOwed = sup.filter((x) => x.direction !== 'owes')
   const inv = s.invoices || []
   const older = s.older || []
   const t = {
@@ -61,11 +67,15 @@ export function buildStatement(s) {
     total: sum(inv, (i) => i.total), settled: sum(inv, (i) => i.settled_direct), waived: sum(inv, (i) => i.labor_waived), balance: sum(inv, (i) => i.balance),
     suppliers: sum(po, (l) => l.amount), owes: sum([...owes.values()], (g) => g.amount), owed: sum([...owed.values()], (g) => g.amount), talangan: sum(tal, (l) => l.amount),
     older: sum(older, (i) => i.balance),
+    // a month not over yet is shown (*) but not added: it can only be paid once the month is over
+    supOwes: sum(supOwes.filter((x) => !x.provisional), (x) => x.open), supOwed: sum(supOwed.filter((x) => !x.provisional), (x) => x.open),
   }
   // the book pays the drivers back for talangan too, as on Tagihan PT (151, review 5); and older unpaid invoices (15)
-  t.pays = t.suppliers + t.owes + t.talangan + t.balance + t.older
+  t.pays = t.suppliers + t.owes + t.talangan + t.balance + t.older + t.supOwes
+  t.gets = t.owed + t.supOwed
   return { inv, older, po, tal, suppliers: [...bySup.values()], drivers: [...byDriver.values()], owes: [...owes.values()], owed: [...owed.values()], drum, t,
-    estimated: drum.some((d) => d.estimated), empty: !inv.length && !lines.length && !drum.length && !older.length }
+    sup, supOwes, supOwed, supDetail: s.supplies_detail || [], supProvisional: sup.some((x) => x.provisional),
+    estimated: drum.some((d) => d.estimated), empty: !inv.length && !lines.length && !drum.length && !older.length && !sup.length }
 }
 
 function StatementDoc({ s, t, lang, shop, logoUrl, timezone, printedBy, n: no, of, today }) {
@@ -140,9 +150,30 @@ function StatementDoc({ s, t, lang, shop, logoUrl, timezone, printedBy, n: no, o
         ))}
       </tbody></table>
 
+      {/* 5 · shop supplies shared by vehicle count (152) */}
+      {b.sup.length > 0 && (
+        <table className="doc-lines st-tab st-keep"><thead><tr><th>{t('u152.st.s5')}</th><th>{t('u152.st.basis')}</th><th className="num">{t('u152.st.open')}</th><th className="st-t">✓</th></tr></thead><tbody>
+          {b.supOwes.length > 0 && <tr className="st-sub"><td colSpan={4}>{t('u152.st.owesHead')}</td></tr>}
+          {b.supOwes.map((x, i) => (
+            <tr key={'o' + i}>
+              <td className="ind">{t('u152.st.line', { month: monthName(x.month, lang) })}{x.provisional && ' *'}{x.older && <b> · {t('u152.st.older')}</b>}<div className="small muted">{t('u152.st.payTo', { who: payerBookLabel(x.to_payer, x.to_book) })}</div></td>
+              <td className="muted small">{t('u152.st.basisLine', { n: x.vehicles, of: x.total_vehicles, bought: rp(x.bought) })}{n(x.paid) > 0 && <div>{t('u152.st.paidSoFar', { share: rp(x.share), paid: rp(x.paid) })}</div>}</td>
+              <td className="num">{rp(x.open)}</td><td className="st-t"><Tick /></td></tr>
+          ))}
+          {b.supOwed.length > 0 && <tr className="st-sub"><td colSpan={4}>{t('u152.st.owedHead')}</td></tr>}
+          {b.supOwed.map((x, i) => (
+            <tr key={'g' + i}>
+              <td className="ind">{payerBookLabel(x.payer, x.book)}<div className="small muted">{t('u152.st.line', { month: monthName(x.month, lang) })}{x.provisional && ' *'}{x.older && ` · ${t('u152.st.older')}`}</div></td>
+              <td className="muted small">{t('u152.st.basisLine', { n: x.vehicles, of: x.total_vehicles, bought: rp(x.bought) })}{n(x.paid) > 0 && <div>{t('u152.st.paidSoFar', { share: rp(x.share), paid: rp(x.paid) })}</div>}</td>
+              <td className="num">{rp(x.open)}</td><td className="st-t"><Tick /></td></tr>
+          ))}
+          {b.supProvisional && <tr><td colSpan={4} className="small muted">{t('u152.st.provisional')}</td></tr>}
+        </tbody></table>
+      )}
+
       {/* totals and signatures stay together (never alone on a page) */}
       <div className="st-end">
-        <div className={`st-boxes ${b.t.owed > 0 ? 'two' : ''}`}>
+        <div className={`st-boxes ${b.t.gets > 0 ? 'two' : ''}`}>
           <table className="doc-totals st-box"><tbody>
             <tr><th colSpan={2} className="st-boxhead">{t('u150.st.pays')}</th></tr>
             <tr><th>{t('u150.st.paySup')}</th><td>{rp(b.t.suppliers)}</td></tr>
@@ -150,14 +181,16 @@ function StatementDoc({ s, t, lang, shop, logoUrl, timezone, printedBy, n: no, o
             {b.t.talangan > 0 && <tr><th>{t('u151.st.payTal')}</th><td>{rp(b.t.talangan)}</td></tr>}
             <tr><th>{t('u150.st.payShop')}</th><td>{rp(b.t.balance)}</td></tr>
             {b.t.older > 0 && <tr><th>{t('u151.st.payOlder')}</th><td>{rp(b.t.older)}</td></tr>}
+            {b.t.supOwes > 0 && <tr><th>{t('u152.st.paySup')}</th><td>{rp(b.t.supOwes)}</td></tr>}
             <tr className="grand"><th>{t('pr.total')}</th><td>{rp(b.t.pays)}</td></tr>
             <tr><th colSpan={2} className="small muted" style={{ textAlign: 'left' }}>{t('u151.st.shopPerDate', { date: fmtDate(today, lang) })}</th></tr>
           </tbody></table>
-          {b.t.owed > 0 && (
+          {b.t.gets > 0 && (
             <table className="doc-totals st-box"><tbody>
               <tr><th colSpan={2} className="st-boxhead">{t('u150.st.gets')}</th></tr>
-              <tr><th>{t('u150.st.getDrum')}</th><td>{rp(b.t.owed)}</td></tr>
-              <tr className="grand"><th>{t('pr.total')}</th><td>{rp(b.t.owed)}</td></tr>
+              {b.t.owed > 0 && <tr><th>{t('u150.st.getDrum')}</th><td>{rp(b.t.owed)}</td></tr>}
+              {b.t.supOwed > 0 && <tr><th>{t('u152.st.getSup')}</th><td>{rp(b.t.supOwed)}</td></tr>}
+              <tr className="grand"><th>{t('pr.total')}</th><td>{rp(b.t.gets)}</td></tr>
             </tbody></table>
           )}
         </div>
@@ -238,6 +271,21 @@ function StatementDoc({ s, t, lang, shop, logoUrl, timezone, printedBy, n: no, o
               ))}
             </tbody></table>
           )}
+          {/* shop supplies (152): what was bought each month, the count per book, this book's vehicles */}
+          {b.supDetail.map((m) => (
+            <table key={m.month} className="doc-lines st-tab st-lines"><thead>
+              <tr><th colSpan={5} className="st-cap">{t('u152.st.detailHead', { month: monthName(m.month, lang) })}</th></tr>
+              <tr><th>{t('u152.col.date')}</th><th>{t('u152.col.shop')}</th><th>{t('u152.col.paidBy')}</th><th className="num">{t('u150.st.amount')}</th><th className="st-t">✓</th></tr>
+            </thead><tbody>
+              {m.purchases.map((p, i) => (
+                <tr key={i}><td className="nowrap">{fmtDate(p.bought_on, lang)}</td><td>{p.shop || '—'}{p.note && <div className="small muted">{p.note}</div>}</td>
+                  <td>{payerBookLabel(p.payer, p.book)}</td><td className="num">{rp(p.amount)}</td><td className="st-t"><Tick /></td></tr>
+              ))}
+              <tr className="rule"><td colSpan={3}><b>{t('u152.st.bought')}</b></td><td className="num"><b>{rp(sum(m.purchases, (p) => p.amount))}</b></td><td /></tr>
+              <tr><td colSpan={5} className="small">{t('u152.st.counts', { list: m.books.map((x) => `${payerBookLabel(x.payer, x.book)}: ${x.vehicles}`).join(' · '), n: sum(m.books, (x) => x.vehicles) })}</td></tr>
+              {m.plates.length > 0 && <tr><td colSpan={5} className="small">{t('u152.st.plates', { list: m.plates.join(', ') })}</td></tr>}
+            </tbody></table>
+          ))}
         </div>
       )}
       <div className="doc-pagefoot"><span className="doc-foot">{shop.shop_name}</span><span className="doc-pageno">{of > 1 ? `${who} · ${t('u150.st.bookN', { n: no, of })}` : who}</span></div>
@@ -311,6 +359,9 @@ export default function PrintStatement() {
       for (const d of b.drum) rows.push([who, d.direction === 'owes' ? t('u151.csv.drumOil') : t('u151.csv.drumOilIn'),
         d.direction === 'owes' ? payerBookLabel(d.drum_payer, d.drum_book) : d.shop ? t('u151.st.shopUser') : payerBookLabel(d.payer, d.book),
         d.day, d.invoice_no, short(d.oil) + (d.estimated ? ' *' : ''), d.plate || '', n(d.litres), n(d.amount), null, null])
+      for (const x of b.sup) rows.push([who, x.direction === 'owes' ? t('u152.csv.supplies') : t('u152.csv.suppliesIn'),
+        x.direction === 'owes' ? payerBookLabel(x.to_payer, x.to_book) : payerBookLabel(x.payer, x.book), x.month, '',
+        t('u152.st.line', { month: monthName(x.month, lang) }) + (x.provisional ? ' *' : '') + (x.older ? ` (${t('u152.st.older')})` : ''), `${x.vehicles}/${x.total_vehicles}`, null, n(x.share), n(x.paid), n(x.open)])
     }
     downloadCsv(`tagihan-bulanan-${from}-${to}.csv`, head, rows)
   }
