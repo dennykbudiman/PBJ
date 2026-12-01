@@ -955,6 +955,10 @@ tr.totalrow td { border-top: 2px solid var(--line); }
   .app .table { overflow: visible !important; max-width: none !important; }
   .app .table table { width: 100%; min-width: 0 !important; font-size: 10px; }
   .app .table th, .app .table td { padding: 3px 5px; }
+  /* the cells' own size (12.5px / 11px on screen) beat the table's 10px, so long lists printed large (153) */
+  .app .table td, .app .table th { font-size: 9.5px; line-height: 1.3; }
+  .app .table td .small, .app .table td.small { font-size: 9px; }
+  .app .table th { letter-spacing: 0; }
   .app .wide-only, .app .xwide-only, .app .split.has-panel .wide-only { display: table-cell !important; }
   .app .table td, .app .table th { white-space: normal; }
   .app .table td.nowrap, .app .table td.num { white-space: nowrap; }
@@ -1059,3 +1063,22 @@ tr.totalrow td { border-top: 2px solid var(--line); }
 .doc-stamp.draft { border-color: #92400e; color: #92400e; }
 /* 151 (review 21): Tutup bulan lists */
 .close-list { margin: 0; padding-left: 18px; font-size: 12.5px; line-height: 1.7; }
+
+/* ---------- 153 · Tagihan PT on paper ---------- */
+@media print {
+  /* each PT on its own page (switch on the tab); the first one follows the title */
+  section.pt-newpage ~ section.pt-newpage { break-before: page; }
+  /* the group heads on screen are repeated (with the total) in each table's caption row, which stays with the table */
+  .pt-card .pt-grouphead { display: none !important; }
+  .pt-card .print-cap th { font-size: 10px !important; font-weight: 700 !important; padding-top: 6px !important; }
+  .pt-card .pt-group { margin-bottom: 6px !important; }
+  .app .pt-card td.pt-job { white-space: nowrap; }  /* beats .app .table td (normal) */
+  .pt-card h2 { font-size: 14px; }
+  /* the app is a flex column on screen: a block on paper, so the page breaks above are kept in every browser */
+  .app { display: block; min-height: 0; }
+  /* report detail rows and indents (Umur piutang, Biaya armada…): their own rules beat the print size (153, review) */
+  .app .table tr.subrow td { font-size: 9px; padding-top: 2px; padding-bottom: 2px; }
+  .app .table td.ind { padding-left: 16px; }
+  .pt-card .pt-group.small { font-size: 9.5px; }
+  .pt-card .pt-group .sectionlabel { font-size: 9.5px; margin-bottom: 2px; }
+}

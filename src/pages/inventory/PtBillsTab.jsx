@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Badge, Button, Empty, Notice, PageHead } from '../../components/ui'
+import { Badge, Button, Empty, Modal, Notice, PageHead } from '../../components/ui'
 import { useShop } from '../../context/ShopContext'
 import { useT } from '../../lib/i18n'
 import { supabase, errorText } from '../../lib/supabase'
@@ -17,6 +17,10 @@ import PrintedBy from '../../components/PrintedBy'
 // book's drum ("Oli dari drum", owed to the drum's owner), and on the owner's side what it will receive. The shop
 // records no payment here: the PT pays.
 const bkey = (payer, book) => `${nameKey(payer)}|${nameKey(book)}`
+// the key a book is chosen by (153): a PT's own drum without a book and its lines without a book are one choice
+const selKey = (payer, book) => `${nameKey(payer)}|${nameKey(book) || nameKey(payer)}`
+// a whole PT ticked: kept as "payer|*", so a book it gets in another month is in too (153, review)
+const ptKey = (payer) => `${nameKey(payer)}|*`
 
 export default function PtBillsTab() {
   const { t, lang } = useT()
@@ -27,11 +31,16 @@ export default function PtBillsTab() {
     return new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 7)
   })
   const [res, setRes] = useState(null)
-  const [book, setBook] = useState('') // one book only (143): '' = all; "payer|book"
+  // the books shown and printed (153, Denny 1 Dec: print only the chosen companies or books): null = all; a Set of
+  // "payer|book" keys otherwise. Kept when the month changes (a book missing that month is just not shown).
+  const [sel, setSel] = useState(null)
+  const [picking, setPicking] = useState(false)
+  // on paper each PT starts on a new page (153), so each PT's pages can be handed out on their own
+  const [ptPerPage, setPtPerPage] = useState(true)
+  const inSel = (payer, book) => !sel || sel.has(selKey(payer, book)) || sel.has(ptKey(payer))
   useEffect(() => {
     let live = true
     setRes(null)
-    setBook('')
     supabase.rpc('pt_supplier_bills', { p_month: `${month}-01` }).then((r) => { if (live) setRes(r) })
     return () => { live = false }
   }, [month])
@@ -39,20 +48,20 @@ export default function PtBillsTab() {
   const oil = res?.data?.drum_oil || []
   const sup = res?.data?.supplies || [] // shop supplies shares (152): one per book and payer
 
-  // the books in this month's list (143), to show one book at a time (e.g. to print for its bookkeeper)
+  // the books in this month's list (143), grouped per PT, to show and print only some of them (153)
   const bookOptions = useMemo(() => {
     const m = new Map()
-    for (const l of lines) if (l.book) m.set(bkey(l.payer, l.book), payerBookLabel(l.payer, l.book))
-    for (const o of oil) {
-      m.set(bkey(o.payer, o.book), payerBookLabel(o.payer, o.book))
-      m.set(bkey(o.drum_payer, o.drum_book || o.drum_payer), payerBookLabel(o.drum_payer, o.drum_book))
+    const add = (payer, book) => {
+      const k = selKey(payer, book)
+      if (!m.has(k)) m.set(k, { key: k, payer: payer || '', book: book || '', label: payerBookLabel(payer, book) || '—' })
     }
-    for (const x of sup) {
-      m.set(bkey(x.payer, x.book), payerBookLabel(x.payer, x.book))
-      m.set(bkey(x.to_payer, x.to_book), payerBookLabel(x.to_payer, x.to_book))
-    }
-    return [...m.entries()].sort((a, b) => a[1].localeCompare(b[1]))
+    for (const l of lines) add(l.payer, l.book)
+    for (const o of oil) { add(o.payer, o.book); add(o.drum_payer, o.drum_book || o.drum_payer) }
+    for (const x of sup) { add(x.payer, x.book); add(x.to_payer, x.to_book) }
+    return [...m.values()].sort((a, b) => a.label.localeCompare(b.label))
   }, [res]) // eslint-disable-line react-hooks/exhaustive-deps
+  const shownBooks = bookOptions.filter((b) => inSel(b.payer, b.book))
+  const allShown = !sel || shownBooks.length === bookOptions.length
   // payer → suppliers / drivers (talangan) / drum oil to pay / drum oil to receive; per payer the total per book
   const groups = useMemo(() => {
     const out = []
@@ -67,7 +76,7 @@ export default function PtBillsTab() {
       x.total += amount
     }
     for (const l of lines) {
-      if (book && bkey(l.payer, l.book) !== book) continue
+      if (!inSel(l.payer, l.book)) continue
       const p = payerOf(l.payer)
       const a = Number(l.amount) || 0
       addBook(p, l.book, a)
@@ -79,7 +88,7 @@ export default function PtBillsTab() {
     }
     for (const o of oil) {
       const a = Number(o.amount) || 0
-      if (!book || bkey(o.payer, o.book) === book) {
+      if (inSel(o.payer, o.book)) {
         const p = payerOf(o.payer)
         addBook(p, o.book, a)
         let s = p.oil.find((x) => bkey(x.payer, x.book) === bkey(o.drum_payer, o.drum_book))
@@ -90,7 +99,7 @@ export default function PtBillsTab() {
         if (!s.openKeys.has(ok)) { s.openKeys.add(ok); s.open += Number(o.drum_open) || 0 }
         s.drumIds.add(o.drum_id)
       }
-      if (!book || bkey(o.drum_payer, o.drum_book || o.drum_payer) === book) {
+      if (inSel(o.drum_payer, o.drum_book || o.drum_payer)) {
         const p = payerOf(o.drum_payer)
         let s = p.receive.find((x) => bkey(x.payer, x.book) === bkey(o.payer, o.book))
         if (!s) p.receive.push(s = { payer: o.payer, book: o.book, total: 0, litres: 0 })
@@ -100,27 +109,37 @@ export default function PtBillsTab() {
     // shop supplies (152): the book's share of the month, owed to the PT · book that bought; and that side's receipts
     for (const x of sup) {
       const a = Number(x.share) || 0
-      if (!book || bkey(x.payer, x.book) === book) {
+      if (inSel(x.payer, x.book)) {
         const p = payerOf(x.payer)
         addBook(p, x.book, a)
         p.supplies.push(x); p.total += a
       }
-      if (!book || bkey(x.to_payer, x.to_book) === book) payerOf(x.to_payer).supReceive.push(x)
+      if (inSel(x.to_payer, x.to_book)) payerOf(x.to_payer).supReceive.push(x)
     }
     for (const p of out) p.books.sort((a, b) => a.book.localeCompare(b.book))
     return out.sort((a, b) => a.payer.localeCompare(b.payer))
-  }, [res, book]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [res, sel]) // eslint-disable-line react-hooks/exhaustive-deps
   const shift = (n) => {
     const [y, m] = month.split('-').map(Number)
     const d = new Date(Date.UTC(y, m - 1 + n, 1))
     setMonth(d.toISOString().slice(0, 7))
   }
   const monthLabel = new Date(`${month}-01T00:00:00Z`).toLocaleDateString(lang === 'en' ? 'en-GB' : 'id-ID', { month: 'long', year: 'numeric', timeZone: 'UTC' })
-  const bookLabel = book ? bookOptions.find(([k]) => k === book)?.[1] : t('u143.allBooks')
+  const chosenLabels = (() => {
+    const out = []
+    for (const b of shownBooks) {
+      const all = bookOptions.filter((o) => nameKey(o.payer) === nameKey(b.payer))
+      if (all.length > 1 && all.every((o) => shownBooks.includes(o))) { if (!out.includes(b.payer)) out.push(b.payer) } else out.push(b.label)
+    }
+    return out
+  })()
+  const bookLabel = allShown ? t('u153.booksAll') : !chosenLabels.length ? '—'
+    : chosenLabels.length <= 4 ? chosenLabels.join(', ') : t('u153.nBooks', { n: shownBooks.length })
   // a month not over yet: the list can still grow (151, review 14)
   const today = shopToday(timezone)
   const unfinished = month >= today.slice(0, 7)
   const anyEstimated = oil.some((o) => o.estimated)
+  const hasRows = groups.some((p) => p.sups.length || p.drivers.length || p.oil.length || p.supplies.length)
   function csv() {
     const head = [t('u142.company'), t('u143.book'), t('u151.csv.kind'), t('u151.csv.toWhom'), t('u142.received'), t('u151.csv.doc'), t('inv.col.part'),
       t('u145.col.truck'), t('u151.csv.forCompany'), t('inv.col.qty'), t('inv.col.amount')]
@@ -131,7 +150,8 @@ export default function PtBillsTab() {
       for (const s of p.oil) for (const o of s.lines) rows.push([p.payer, o.book || '', t('u151.csv.drumOil'), payerBookLabel(s.payer, s.book), o.day, o.invoice_no, o.oil + (o.estimated ? ' *' : ''), o.plate || '', o.company || '', Number(o.litres), Number(o.amount)])
       for (const x of p.supplies) rows.push([p.payer, x.book || '', t('u152.csv.supplies'), payerBookLabel(x.to_payer, x.to_book), x.month, '', t('u152.pt.head'), '', '', `${x.vehicles}/${x.total_vehicles}`, Number(x.share)])
     }
-    downloadCsv(`tagihan-pt-${month}${book ? '-' + nameKey(bookLabel).replace(/[^a-z0-9]+/g, '-') : ''}.csv`, head, rows)
+    const part = allShown ? '' : chosenLabels.length === 1 ? nameKey(chosenLabels[0]).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') : 'pilihan'
+    downloadCsv(`tagihan-pt-${month}${part ? '-' + part : ''}.csv`, head, rows)
   }
 
   // on paper the table head repeats on every page, with the PT and group above it (item 30)
@@ -149,7 +169,7 @@ export default function PtBillsTab() {
               <td className="nowrap">{fmtDate(l.delivered_at, lang)}</td>
               <td className="nowrap"><Link to={`/inventory/purchase-orders/${l.po_id}`}>{l.po_number}</Link></td>
               <td>{l.name}{l.line_type === 'sublet' && <div className="small muted">{t('u141.subletNote')}</div>}</td>
-              <td className="wide-only small">{l.ro_id ? <Link to={`/jobs/${l.ro_id}`}>#{jobNo(l.job_number)}</Link> : '—'}{l.plate && ` · ${l.plate}`}{l.company && <div className="muted">{l.company}</div>}</td>
+              <td className="wide-only small pt-job">{l.ro_id ? <Link to={`/jobs/${l.ro_id}`}>#{jobNo(l.job_number)}</Link> : '—'}{l.plate && ` · ${l.plate}`}{l.company && <div className="muted no-print">{l.company}</div>}</td>
               <td className="small">{l.book || <span className="muted">—</span>}</td>
               <td className="wide-only small">{l.supplier_invoice_no || <span className="muted">—</span>}</td>
               <td className="num">{num(l.qty, 2)}</td>
@@ -170,12 +190,10 @@ export default function PtBillsTab() {
             <input type="month" className="input" style={{ width: 160 }} value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} aria-label={t('u142.month')} />
             <Button size="sm" icon="chevronRight" onClick={() => shift(1)} aria-label={t('u142.nextMonth')} />
             {bookOptions.length > 0 && (
-              <select className="select" style={{ width: 'auto', maxWidth: 260 }} value={book} onChange={(e) => setBook(e.target.value)} aria-label={t('u143.book')}>
-                <option value="">{t('u143.allBooks')}</option>
-                {bookOptions.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
-              </select>
+              <Button size="sm" onClick={() => setPicking(true)}>{allShown ? t('u153.booksAll') : t('u153.booksSome', { n: shownBooks.length, of: bookOptions.length })}</Button>
             )}
-            <Button size="sm" onClick={csv} disabled={!groups.length}>{t('u145.csv')}</Button>
+            <label className="row small" style={{ gap: 4 }}><input type="checkbox" checked={ptPerPage} onChange={(e) => setPtPerPage(e.target.checked)} />{t('u153.ptPerPage')}</label>
+            <Button size="sm" onClick={csv} disabled={!hasRows}>{t('u145.csv')}</Button>
             <Button size="sm" icon="print" onClick={() => window.print()}>{t('u142.print')}</Button>
           </div>
         } />
@@ -188,12 +206,14 @@ export default function PtBillsTab() {
         <div>{unfinished ? t('u151.monthSoFar', { month: monthLabel, date: fmtDate(today, lang) }) : monthLabel} · {bookLabel}</div>
       </div>
       {res?.error && <Notice kind="err">{errorText(res.error, t)}</Notice>}
-      {!res ? <div className="muted">{t('common.loading')}</div> : groups.length === 0 ? (
+      {!res ? <div className="muted">{t('common.loading')}</div> : groups.length === 0 && sel && bookOptions.length > 0 ? (
+        <div className="card"><Empty icon="receipt" title={t('u153.noneChosen')}><Button size="sm" onClick={() => setSel(null)}>{t('u153.showAll')}</Button></Empty></div>
+      ) : groups.length === 0 ? (
         <div className="card"><Empty icon="receipt" title={t('u142.ptBillsNone')}>{t('u142.ptBillsNoneText')}</Empty></div>
       ) : groups.map((p) => (
-        <section key={p.payer} className="card pt-card" style={{ marginBottom: 16 }}>
+        <section key={p.payer} className={`card pt-card${ptPerPage ? ' pt-newpage' : ''}`} style={{ marginBottom: 16 }}>
           <div className="row wrap" style={{ gap: 8, marginBottom: 8 }}>
-            <h2 style={{ margin: 0 }}>{p.payer}</h2>
+            <h2 style={{ margin: 0 }}>{p.payer || '—'}</h2>
             <div className="spacer" />
             <b>{rp(p.total)}</b>
           </div>
@@ -205,7 +225,7 @@ export default function PtBillsTab() {
           {p.sups.map((s) => (
             <div key={s.name} className="pt-group" style={{ marginBottom: 12 }}>
               <div className="row pt-grouphead" style={{ gap: 8 }}><b>{s.name || '—'}</b><div className="spacer" /><span className="small">{rp(s.total)}</span></div>
-              {lineTable(s.lines, `${p.payer} · ${s.name || '—'}`)}
+              {lineTable(s.lines, `${p.payer} · ${s.name || '—'} · ${rp(s.total)}`)}
             </div>
           ))}
           {/* a PO the driver paid first: owed to the driver (145, item 35) */}
@@ -217,7 +237,7 @@ export default function PtBillsTab() {
                 {SHOW_TALANGAN_PAYBACK && (s.talangan?.reimbursed_on ? <Badge color="green">{t('u145.reimbursedOn', { date: fmtDate(s.talangan.reimbursed_on, lang) })}</Badge> : <Badge color="amber">{t('u145.notReimbursed')}</Badge>)}
                 <div className="spacer" /><span className="small">{rp(s.total)}</span>
               </div>
-              {lineTable(s.lines, `${p.payer} · ${t('u145.talanganTo', { name: s.name })}`)}
+              {lineTable(s.lines, [p.payer, t('u145.talanganTo', { name: s.name }), t('u145.talanganAt', { supplier: s.supplier || '—' }), s.talangan?.nota && t('u145.notaNo', { no: s.talangan.nota }), rp(s.total)].filter(Boolean).join(' · '))}
             </div>
           ))}
           {/* the month's oil from another PT's or book's drum (145, item 29) */}
@@ -230,7 +250,7 @@ export default function PtBillsTab() {
               </div>
               <div className="table compact flush print-table">
                 <table>
-                  <thead>{capRow(`${p.payer} · ${t('u145.drumOilTo', { owner: payerBookLabel(s.payer, s.book) })}`, 8)}<tr><th>{t('u145.col.date')}</th><th>{t('u151.shopInvoice')}</th><th>{t('u145.col.oil')}</th><th className="wide-only">{t('u145.col.truck')}</th><th>{t('u143.book')}</th>
+                  <thead>{capRow([p.payer, t('u145.drumOilTo', { owner: payerBookLabel(s.payer, s.book) }), s.open <= 0 ? t('u145.drumPaidUp') : t('u150.drumOpenAll', { n: s.drumIds.size, amount: rp(s.open) }), rp(s.total)].join(' · '), 8)}<tr><th>{t('u145.col.date')}</th><th>{t('u151.shopInvoice')}</th><th>{t('u145.col.oil')}</th><th className="wide-only">{t('u145.col.truck')}</th><th>{t('u143.book')}</th>
                     <th className="num">{t('u142.litres')}</th><th className="num">{t('u145.col.perL')}</th><th className="num">{t('inv.col.amount')}</th></tr></thead>
                   <tbody>
                     {s.lines.map((o, i) => (
@@ -238,7 +258,7 @@ export default function PtBillsTab() {
                         <td className="nowrap">{fmtDate(o.day, lang)}</td>
                         <td className="nowrap"><Link to={`/jobs/${o.ro_id}`}>{o.invoice_no}</Link></td>
                         <td>{o.oil}</td>
-                        <td className="wide-only small">{o.plate}{o.company && <div className="muted">{o.company}</div>}</td>
+                        <td className="wide-only small nowrap">{o.plate}{o.company && <div className="muted no-print">{o.company}</div>}</td>
                         <td className="small">{o.book}</td>
                         <td className="num">{num(o.litres, 2)}</td>
                         <td className="num nowrap">{rp(o.cost_per_l)}{o.estimated && <span className="muted small"> *</span>}</td>
@@ -259,7 +279,7 @@ export default function PtBillsTab() {
               </div>
               <div className="table compact flush print-table">
                 <table>
-                  <thead>{capRow(`${p.payer} · ${t('u152.pt.head')}`, 5)}<tr><th>{t('u143.book')}</th><th>{t('u152.col.to')}</th><th className="num">{t('u152.col.vehicles')}</th><th className="num">{t('u152.col.share')}</th><th className="num">{t('u152.col.open')}</th></tr></thead>
+                  <thead>{capRow(`${p.payer} · ${t('u152.pt.head')} · ${rp(p.supplies.reduce((a, x) => a + (Number(x.share) || 0), 0))}`, 5)}<tr><th>{t('u143.book')}</th><th>{t('u152.col.to')}</th><th className="num">{t('u152.col.vehicles')}</th><th className="num">{t('u152.col.share')}</th><th className="num">{t('u152.col.open')}</th></tr></thead>
                   <tbody>
                     {p.supplies.map((x, i) => (
                       <tr key={i}>
@@ -299,6 +319,61 @@ export default function PtBillsTab() {
       {/* on paper: what "*" means, and who printed it (151, reviews 19 and 91) */}
       {anyEstimated && <div className="print-only small">{t('u151.estimatedNote')}</div>}
       <div className="print-only"><PrintedBy lang={lang} timezone={timezone} /></div>
+      {picking && <BookPicker options={bookOptions} isOn={(o) => inSel(o.payer, o.book)} onClose={() => setPicking(false)} onPick={(s) => { setSel(s); setPicking(false) }} />}
     </>
+  )
+}
+
+// Choose the books to show and print (153): per PT a tick for all its books, and each book on its own
+function BookPicker({ options, isOn, onClose, onPick }) {
+  const { t } = useT()
+  // a choice made in another month: only this month's books count (a book missing here stays out of the count)
+  const [on, setOn] = useState(() => new Set(options.filter(isOn).map((o) => o.key)))
+  const byPayer = useMemo(() => {
+    const m = new Map()
+    for (const o of options) {
+      const k = nameKey(o.payer)
+      if (!m.has(k)) m.set(k, { payer: o.payer, books: [] })
+      m.get(k).books.push(o)
+    }
+    return [...m.values()].sort((a, b) => a.payer.localeCompare(b.payer))
+  }, [options])
+  const flip = (keys, v) => setOn((s) => { const n = new Set(s); for (const k of keys) { if (v) n.add(k); else n.delete(k) } return n })
+  // a PT with all its books ticked is kept as the whole PT; otherwise the books one by one
+  const apply = () => {
+    if (on.size === options.length) return onPick(null)
+    const out = new Set()
+    for (const g of byPayer) {
+      if (g.books.every((b) => on.has(b.key))) out.add(ptKey(g.payer))
+      else for (const b of g.books) if (on.has(b.key)) out.add(b.key)
+    }
+    onPick(out)
+  }
+  return (
+    <Modal open title={t('u153.pickTitle')} onClose={onClose}
+      footer={<><Button onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" disabled={on.size === 0} onClick={apply}>{t('u153.show', { n: on.size })}</Button></>}>
+      <div className="row" style={{ gap: 10, marginBottom: 10 }}>
+        <button type="button" className="linkbtn small" onClick={() => setOn(new Set(options.map((o) => o.key)))}>{t('u153.all')}</button>
+        <button type="button" className="linkbtn small" onClick={() => setOn(new Set())}>{t('u153.none')}</button>
+      </div>
+      {byPayer.map((g) => {
+        const keys = g.books.map((b) => b.key)
+        const n = keys.filter((k) => on.has(k)).length
+        return (
+          <div key={g.payer} style={{ marginBottom: 10 }}>
+            <label className="row" style={{ gap: 6, fontWeight: 700 }}>
+              <input type="checkbox" checked={n === keys.length} ref={(el) => { if (el) el.indeterminate = n > 0 && n < keys.length }}
+                onChange={(e) => flip(keys, e.target.checked)} />{g.payer || '—'}
+            </label>
+            {g.books.length > 1 || nameKey(g.books[0].book) !== nameKey(g.payer) ? g.books.map((b) => (
+              <label key={b.key} className="row small" style={{ gap: 6, marginLeft: 22 }}>
+                <input type="checkbox" checked={on.has(b.key)} onChange={(e) => flip([b.key], e.target.checked)} />{b.book || t('u143.noBook')}
+              </label>
+            )) : null}
+          </div>
+        )
+      })}
+      <div className="hint">{t('u153.pickHint')}</div>
+    </Modal>
   )
 }
