@@ -7,6 +7,7 @@ import Users from './Users'
 import StaffHours from './StaffHours'
 import ImportData from './ImportData'
 import TanyaSettings from './TanyaSettings'
+import IncentiveSettings from './IncentiveSettings'
 import Appearance, { themeError } from './Appearance'
 import OpeningHours, { hoursError } from './OpeningHours'
 import { normHours } from '../../lib/hours'
@@ -18,7 +19,7 @@ import { useShop, SHOP_COLS } from '../../context/ShopContext'
 import { useT } from '../../lib/i18n'
 import { initials, invoiceNo, jobNo, stockPoNo, readAmount, parseDecimal, rp, num } from '../../lib/format'
 
-const ALL_SECTIONS = ['shop', 'appearance', 'language', 'hours', 'numbering', 'fees', 'labor', 'users', 'import', 'tanya']
+const ALL_SECTIONS = ['shop', 'appearance', 'language', 'hours', 'numbering', 'fees', 'labor', 'users', 'import', 'tanya', 'incentive']
 
 // shop_settings columns edited on this page, with how each is read from the form.
 const TEXT = ['shop_name', 'legal_name', 'npwp', 'address', 'phone', 'email', 'bank_details', 'terms_id', 'terms_en', 'tax_name']
@@ -168,7 +169,8 @@ function LogoPicker({ disabled }) {
 export default function Settings() {
   const { t } = useT()
   const toast = useToast()
-  const { can, isOwner } = useAuth()
+  const { can, isOwner, roleName } = useAuth()
+  const ownerAdmin = roleName === 'Owner' || roleName === 'Admin'   // item 62: Insentif staf & foto nota
   const { settings, setSettings } = useShop()
   const seq = useSequences()
   const editable = can('edit_settings')
@@ -179,7 +181,7 @@ export default function Settings() {
   // Import data is for Owner and Admin (they also hold the permissions each kind of row needs).
   // Users & access: Owner and Admin only (manage_users; Oct 31, Denny).
   const manageUsers = can('manage_users')
-  const SECTIONS = ALL_SECTIONS.filter((x) => (editable || (x !== 'appearance' && x !== 'import' && x !== 'tanya')) && (manageUsers || x !== 'users'))
+  const SECTIONS = ALL_SECTIONS.filter((x) => (editable || (x !== 'appearance' && x !== 'import' && x !== 'tanya')) && (manageUsers || x !== 'users') && (ownerAdmin || x !== 'incentive'))
   const [active, go] = useScrollSpy(SECTIONS, { prefix: 'set-' })
   const navRef = useRef(null)
 
@@ -404,6 +406,7 @@ export default function Settings() {
           {manageUsers && <StaffHours id="set-staffhours" />}
           {editable && <ImportData id="set-import" />}
           {editable && <TanyaSettings id="set-tanya" />}
+          {ownerAdmin && <IncentiveSettings id="set-incentive" />}
 
           {editable && dirty && (
             <div className="savebar">

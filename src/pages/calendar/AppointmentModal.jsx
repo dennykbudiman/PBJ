@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Badge, Button, Modal, Notice, Select, Textarea, useToast } from '../../components/ui'
+import { Badge, Button, Input, Modal, Notice, Select, Textarea, useToast } from '../../components/ui'
 import { useAuth } from '../../context/AuthContext'
 import { useShop } from '../../context/ShopContext'
 import { useT } from '../../lib/i18n'
@@ -57,6 +57,9 @@ export default function AppointmentModal({ open, onClose, appointment, defaults,
       technician_id: a?.technician_id || defaults?.technician_id || '',
       status: a?.status || 'scheduled',
       notes: a?.notes || '',
+      // item 62: who was called about this booking, and when (shop time)
+      contacted_name: a?.contacted_name || '',
+      ...(a?.contacted_at ? (({ date, minutes }) => ({ cDate: date, cTime: minutesToHhmm(minutes) }))(shopParts(a.contacted_at, timezone)) : { cDate: '', cTime: '' }),
     })
   }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -210,6 +213,8 @@ export default function AppointmentModal({ open, onClose, appointment, defaults,
       title: f.title.trim() || null, start_time: startIso, end_time: endIso,
       customer_id: f.customer_id || null, vehicle_id: f.vehicle_id || null, ro_id: roId,
       technician_id: f.technician_id || null, status: f.status, notes: f.notes.trim() || null,
+      contacted_name: (f.contacted_name || '').trim() || null,
+      contacted_at: (f.contacted_name || '').trim() && isDate(f.cDate) && hhmmToMinutes(f.cTime) != null ? shopTimeToIso(f.cDate, hhmmToMinutes(f.cTime), timezone) : null,
     }
     const res = appointment
       ? await supabase.from('appointments').update(row).eq('id', appointment.id).select().single()
@@ -342,6 +347,24 @@ export default function AppointmentModal({ open, onClose, appointment, defaults,
         </div>
         {clash && <Notice kind="warn" style={{ gridColumn: '1 / -1' }}>{t('appt.clash', { name: staffName(f.technician_id), when: fmtDateTime(clash.start_time, lang, timezone) })}</Notice>}
         <Textarea fieldClass="span2" label={t('appt.notes')} rows={2} value={f.notes} onChange={set('notes')} disabled={readOnly} maxLength={4000} placeholder={t('appt.notesHint')} />
+        {/* item 62: "Dihubungi" — the fleet manager called about this booking */}
+        <Input label={t('u62.contacted')} value={f.contacted_name || ''} maxLength={120} disabled={readOnly} placeholder={t('u62.contactedPh')}
+          onChange={(e) => {
+            const v = e.target.value
+            setF((x) => {
+              if (!v.trim() || x.cDate) return { ...x, contacted_name: v }
+              const p = shopParts(new Date().toISOString(), timezone)
+              return { ...x, contacted_name: v, cDate: p.date, cTime: minutesToHhmm(p.minutes) }
+            })
+          }} />
+        <div className="field">
+          <label htmlFor="ap-cdate">{t('u62.contactedAt')}</label>
+          <div className="row" style={{ gap: 6 }}>
+            <input id="ap-cdate" type="date" className="input" value={f.cDate || ''} max={shopToday(timezone)} disabled={readOnly || !f.contacted_name?.trim()} onChange={set('cDate')} aria-label={t('u62.contactedDate')} />
+            <input type="time" className="input" style={{ maxWidth: 120 }} value={f.cTime || ''} disabled={readOnly || !f.contacted_name?.trim()} onChange={set('cTime')} aria-label={t('u62.contactedTime')} />
+          </div>
+          <div className="hint">{t('u62.contactedHint')}</div>
+        </div>
       </div>
       {appointment && (
         <div style={{ marginTop: 12 }}>

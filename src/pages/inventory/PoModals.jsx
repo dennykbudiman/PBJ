@@ -6,7 +6,6 @@ import { supabase, errorText } from '../../lib/supabase'
 import { fmtDate, isDuplicate, newId, num, parseDecimal, readAmount, rp } from '../../lib/format'
 import { shopToday } from '../../lib/customers'
 import { PAY_METHODS, amountsTotal, isNonPkp, jobToPoCost, lineAmount, lineDue, openQty, owedQty, poAmounts, poToJobCost, stockState } from '../../lib/inventory'
-import { addDays } from '../../lib/calendar'
 import { catalogMatches } from '../../lib/alternatives'
 import CatalogMatches from '../../components/CatalogMatches'
 
@@ -23,7 +22,7 @@ function useOnce() {
 // sublet shop's PO only takes outside work.
 // The cost here is the supplier's, before PPN. A catalog part's cost (what the shop pays) is turned into that while the
 // shop is non-PKP (142); a new line has PPN when the PO has.
-export function LineModal({ open, onClose, po, line, preset, showCost, onSaved, subletShop, jobNoText }) {
+export function LineModal({ open, onClose, po, line, preset, showCost, onSaved, subletShop, jobNoText, suppliesOk, suppliesNeedsBook }) {
   const { t } = useT()
   const { settings } = useShop()
   const nonPkp = isNonPkp(settings)
@@ -38,6 +37,8 @@ export function LineModal({ open, onClose, po, line, preset, showCost, onSaved, 
   const [parts, setParts] = useState([])
   const [picked, setPicked] = useState(null)
   const typedPart = !(line?.catalog_item_id || preset?.catalog_item_id) && (f.line_type || 'part') === 'part'
+  // shop supplies (154): a typed line on a stock PO paid by a PT · book, shared over the books each month
+  const canSupplies = !!suppliesOk && typedPart && !picked
   useEffect(() => {
     if (!open || line?.catalog_item_id || preset?.catalog_item_id) return
     let gone = false
@@ -45,7 +46,7 @@ export function LineModal({ open, onClose, po, line, preset, showCost, onSaved, 
       .eq('item_type', 'part').eq('active', true).then(({ data }) => { if (!gone) setParts(data || []) })
     return () => { gone = true }
   }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
-  const matches = typedPart && !picked && (f.name || f.part_number) ? catalogMatches(parts, { name: f.name, number: f.part_number, limit: 3 }) : []
+  const matches = typedPart && !picked && !f.supplies && (f.name || f.part_number) ? catalogMatches(parts, { name: f.name, number: f.part_number, limit: 3 }) : []
   function usePart(x) {
     setPicked(x)
     setF((v) => ({ ...v, name: x.name, part_number: x.code || v.part_number,
@@ -59,7 +60,7 @@ export function LineModal({ open, onClose, po, line, preset, showCost, onSaved, 
     const cost = line ? src.cost : jobToPoCost(src.cost, taxable, po.tax_rate, nonPkp)
     setF({ name: src.name || '', part_number: src.part_number || '', qty: qtyText(src.qty_ordered ?? src.qty ?? 1), cost: cost == null ? '' : num(cost),
       core: Number(src.core_cost) ? num(src.core_cost) : '', taxable,
-      line_type: line ? line.line_type || 'part' : subletShop ? 'sublet' : 'part' })
+      line_type: line ? line.line_type || 'part' : subletShop ? 'sublet' : 'part', supplies: line ? !!line.supplies : !!suppliesOk && !preset?.catalog_item_id })   // a typed line on a PT-paid stock PO can only be supplies (154)
     setErr({}); setFail(null)
   }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e?.target ? e.target.value : e }))
@@ -69,7 +70,7 @@ export function LineModal({ open, onClose, po, line, preset, showCost, onSaved, 
     const e = {}
     const qty = parseDecimal(f.qty)
     const cost = f.cost.trim() === '' ? 0 : readAmount(f.cost)
-    const core = f.core.trim() === '' ? 0 : readAmount(f.core)
+    const core = f.supplies || f.core.trim() === '' ? 0 : readAmount(f.core)
     if (!f.name.trim()) e.name = t('inv.err.name')
     if (qty == null || !(qty > 0) || qty > 100000) e.qty = t('inv.err.qty')
     else if (qty < floor) e.qty = t('inv.err.qtyFloor', { n: num(floor, 2) })
@@ -80,7 +81,8 @@ export function LineModal({ open, onClose, po, line, preset, showCost, onSaved, 
     setBusy(true)
     const sublet = f.line_type === 'sublet'
     const row = { name: f.name.trim(), part_number: f.part_number.trim() || null, qty_ordered: qty }
-    if (!paid) Object.assign(row, { cost, core_cost: sublet ? 0 : core, taxable: f.taxable })
+    if (!paid) Object.assign(row, { cost, core_cost: sublet || f.supplies ? 0 : core, taxable: f.taxable })
+    if (canSupplies) row.supplies = !!f.supplies
     const res = line
       ? await supabase.from('purchase_order_items').update(row).eq('id', line.id)
       : await supabase.from('purchase_order_items').insert({ ...row, po_id: po.id, catalog_item_id: preset?.catalog_item_id || picked?.id || null,
@@ -105,6 +107,13 @@ export function LineModal({ open, onClose, po, line, preset, showCost, onSaved, 
       )}
       {line?.line_type === 'sublet' && <div className="hint" style={{ marginTop: 0 }}>{t('u141.typeSublet')}</div>}
       {line?.ro_service_item_id && <div className="hint" style={{ marginTop: 0 }}>{t('u141.linked', { no: jobNoText || '' })}</div>}
+      {!suppliesOk && suppliesNeedsBook && typedPart && !picked && <div className="hint" style={{ marginTop: 0 }}>{t('u154.needsBook')}</div>}
+      {canSupplies && (
+        <div style={{ marginBottom: 8 }}>
+          <Toggle checked={!!f.supplies} onChange={(v) => setF((x) => ({ ...x, supplies: v }))} label={t('u154.suppliesLine')} />
+          <div className="hint" style={{ marginTop: 2 }}>{t('u154.suppliesLineHint')}</div>
+        </div>
+      )}
       <Input label={t('inv.line.name')} value={f.name || ''} onChange={set('name')} error={err.name} maxLength={200} autoFocus={!preset} />
       <Input label={t('inv.line.partNo')} value={f.part_number || ''} onChange={set('part_number')} maxLength={100} />
       {picked && <div className="hint" style={{ marginTop: -4 }}>{t('u145.usedCatalog', { name: picked.name })} · <button type="button" className="linkbtn small" onClick={() => setPicked(null)}>{t('tp.change')}</button></div>}
@@ -112,7 +121,7 @@ export function LineModal({ open, onClose, po, line, preset, showCost, onSaved, 
       <div className="formgrid">
         <Input label={t('inv.line.qty')} value={f.qty || ''} onChange={set('qty')} error={err.qty} inputMode="decimal" />
         {showCost && <Input label={t('inv.line.cost')} value={f.cost || ''} onChange={set('cost')} error={err.cost} prefix="Rp" inputMode="numeric" disabled={paid} />}
-        {showCost && f.line_type !== 'sublet' && <Input label={t('inv.line.core')} value={f.core || ''} onChange={set('core')} error={err.core} prefix="Rp" inputMode="numeric" disabled={paid} hint={t('inv.line.coreHint')} />}
+        {showCost && f.line_type !== 'sublet' && !f.supplies && <Input label={t('inv.line.core')} value={f.core || ''} onChange={set('core')} error={err.core} prefix="Rp" inputMode="numeric" disabled={paid} hint={t('inv.line.coreHint')} />}
       </div>
       {showCost && <Toggle checked={!!f.taxable} disabled={paid} onChange={(v) => setF((x) => ({ ...x, taxable: v }))} label={t('inv.line.taxable', { rate: num(po.tax_rate, 2) })} />}
       {showCost && !poTaxed && <div className="hint">{t('u142.poNoTax')}</div>}
@@ -121,105 +130,6 @@ export function LineModal({ open, onClose, po, line, preset, showCost, onSaved, 
       )}
       {paid && <div className="hint">{t('inv.line.paidLocked')}</div>}
       {line && Number(line.qty_delivered) > 0 && <div className="hint">{t('inv.line.deliveredNote', { n: num(line.qty_delivered, 2) })}</div>}
-    </Modal>
-  )
-}
-
-// Receive delivered parts: how many of each arrived, and the supplier's invoice for them.
-export function ReceiveModal({ open, onClose, po, supplier, lines, onDone }) {
-  const { t, lang } = useT()
-  const { timezone } = useShop()
-  const once = useOnce()
-  const today = shopToday(timezone)
-  const [qty, setQty] = useState({})
-  const [f, setF] = useState({})
-  const [err, setErr] = useState({})
-  const [fail, setFail] = useState(null)
-  const [busy, setBusy] = useState(false)
-  useEffect(() => {
-    if (!open) return
-    setQty(Object.fromEntries(lines.map((l) => [l.id, qtyText(openQty(l))])))
-    setF({ delivered: today, invoice_no: '', invoice_date: '', due: '' })
-    setErr({}); setFail(null)
-  }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
-  const terms = po.payment_terms_days ?? supplier?.payment_terms_days ?? 0
-  const autoDue = addDays(f.invoice_date || f.delivered || today, Number(terms) || 0)
-  const save = () => once(async () => {
-    const e = {}
-    const take = []
-    for (const l of lines) {
-      const q = String(qty[l.id] ?? '').trim() === '' ? 0 : parseDecimal(qty[l.id])
-      if (q == null || q < 0 || q > openQty(l)) e[l.id] = t('inv.err.receiveMax', { n: num(openQty(l), 2) })
-      else if (q > 0) take.push([l, q])
-    }
-    if (!f.delivered) e.delivered = t('inv.err.date')
-    else if (f.delivered > today) e.delivered = t('inv.err.future')
-    if (f.invoice_date && f.invoice_date > today) e.invoice_date = t('inv.err.future')
-    if (!take.length && !Object.keys(e).length) e.none = t('inv.receive.none')
-    setErr(e)
-    if (Object.keys(e).length) return
-    setBusy(true); setFail(null)
-    let done = 0
-    for (const [l, q] of take) {
-      // with the quantity this page showed as received: a second tap or an old page is refused, not counted twice (151)
-      const { error } = await supabase.rpc('po_receive', {
-        p_item: l.id, p_qty: q, p_expect: Number(l.qty_delivered) || 0, p_delivered: f.delivered, p_invoice_no: f.invoice_no.trim() || null,
-        p_invoice_date: f.invoice_date || null, p_due: f.due || autoDue,
-      })
-      if (error) {
-        setBusy(false)
-        // Lines before the failed one were received: close and say which part didn't go through.
-        if (done) onDone(done, t('inv.receive.partial', { n: done, error: errorText(error, t) }))
-        else setFail(errorText(error, t))
-        return
-      }
-      done++
-    }
-    setBusy(false)
-    onDone(done)
-  })
-  return (
-    <Modal open={open} title={t('inv.receive.title', { no: po.po_number })} onClose={onClose} wide
-      footer={<><Button onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" loading={busy} onClick={save}>{t('inv.receive.save')}</Button></>}>
-      {fail && <Notice kind="err" style={{ marginBottom: 10 }}>{fail}</Notice>}
-      {err.none && <Notice kind="err" style={{ marginBottom: 10 }}>{err.none}</Notice>}
-      <div className="row" style={{ gap: 10, marginBottom: 8 }}>
-        <span className="small muted">{t('inv.receive.partialHint')}</span>
-        <div className="spacer" />
-        <button type="button" className="linkbtn small" onClick={() => setQty(Object.fromEntries(lines.map((l) => [l.id, qtyText(openQty(l))])))}>{t('inv.receive.allArrived')}</button>
-        <button type="button" className="linkbtn small" onClick={() => setQty(Object.fromEntries(lines.map((l) => [l.id, ''])))}>{t('inv.receive.clear')}</button>
-      </div>
-      <div className="table compact">
-        <table>
-          <thead><tr><th>{t('inv.col.part')}</th><th className="num">{t('inv.col.ordered')}</th><th className="num">{t('inv.col.received')}</th><th className="num">{t('inv.receive.now')}</th></tr></thead>
-          <tbody>
-            {lines.map((l) => (
-              <tr key={l.id}>
-                <td><b>{l.name}</b>{l.part_number && <span className="muted small"> · {l.part_number}</span>}</td>
-                <td className="num">{num(Number(l.qty_ordered) - Number(l.qty_cancelled), 2)}</td>
-                <td className="num">{num(l.qty_delivered, 2)}</td>
-                <td className="num">
-                  <span className="rcv-qty">
-                    <input className={`input cell num narrow boxed ${err[l.id] ? 'invalid' : ''}`} value={qty[l.id] ?? ''} inputMode="decimal" placeholder="0"
-                      onFocus={(e) => e.target.select()}
-                      onChange={(e) => setQty((x) => ({ ...x, [l.id]: e.target.value }))} aria-label={t('inv.receive.qtyFor', { name: l.name })} />
-                    <span className="muted small nowrap">{t('inv.receive.ofN', { n: num(openQty(l), 2) })}</span>
-                  </span>
-                  {err[l.id] && <div className="error small">{err[l.id]}</div>}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <div className="formgrid" style={{ marginTop: 12 }}>
-        <Input type="date" label={t('inv.receive.date')} value={f.delivered || ''} max={today} onChange={(e) => setF({ ...f, delivered: e.target.value })} error={err.delivered} />
-        <Input label={t('inv.receive.invoiceNo')} value={f.invoice_no || ''} maxLength={100} onChange={(e) => setF({ ...f, invoice_no: e.target.value })} placeholder={t('inv.receive.invoiceNoEx')} />
-        <Input type="date" label={t('inv.receive.invoiceDate')} value={f.invoice_date || ''} max={today} onChange={(e) => setF({ ...f, invoice_date: e.target.value })} error={err.invoice_date} />
-        <Input type="date" label={t('inv.receive.due')} value={f.due || ''} onChange={(e) => setF({ ...f, due: e.target.value })}
-          hint={f.due ? null : t('inv.receive.dueAuto', { date: fmtDate(autoDue, lang), n: terms })} />
-      </div>
-      <div className="hint">{t('inv.receive.hint')}</div>
     </Modal>
   )
 }

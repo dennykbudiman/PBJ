@@ -27,6 +27,8 @@ import { u150En, u150Id } from './strings-update150.js'
 import { u151En, u151Id } from './strings-update151.js'
 import { u152En, u152Id } from './strings-update152.js'
 import { u153En, u153Id } from './strings-update153.js'
+import { u154En, u154Id } from './strings-update154.js'
+import { u154bEn, u154bId } from './strings-update154b.js'
 
 const base = {
   en: {
@@ -282,6 +284,6 @@ const base = {
 }
 
 export const dict = {
-  en: { ...base.en, ...customersEn, ...catalogEn, ...jobsEn, ...boardEn, ...schedulesEn, ...inventoryEn, ...reportsEn, ...goliveEn, ...historyEn, ...fleetEn, ...loginsEn, ...u136En, ...u138En, ...u139En, ...tanyaEn, ...u141En, ...u142En, ...u143En, ...u144En, ...u145En, ...u146En, ...u147En, ...u148En, ...u149En, ...u150En, ...u151En, ...u152En, ...u153En },
-  id: { ...base.id, ...customersId, ...catalogId, ...jobsId, ...boardId, ...schedulesId, ...inventoryId, ...reportsId, ...goliveId, ...historyId, ...fleetId, ...loginsId, ...u136Id, ...u138Id, ...u139Id, ...tanyaId, ...u141Id, ...u142Id, ...u143Id, ...u144Id, ...u145Id, ...u146Id, ...u147Id, ...u148Id, ...u149Id, ...u150Id, ...u151Id, ...u152Id, ...u153Id },
+  en: { ...base.en, ...customersEn, ...catalogEn, ...jobsEn, ...boardEn, ...schedulesEn, ...inventoryEn, ...reportsEn, ...goliveEn, ...historyEn, ...fleetEn, ...loginsEn, ...u136En, ...u138En, ...u139En, ...tanyaEn, ...u141En, ...u142En, ...u143En, ...u144En, ...u145En, ...u146En, ...u147En, ...u148En, ...u149En, ...u150En, ...u151En, ...u152En, ...u153En, ...u154En, ...u154bEn },
+  id: { ...base.id, ...customersId, ...catalogId, ...jobsId, ...boardId, ...schedulesId, ...inventoryId, ...reportsId, ...goliveId, ...historyId, ...fleetId, ...loginsId, ...u136Id, ...u138Id, ...u139Id, ...tanyaId, ...u141Id, ...u142Id, ...u143Id, ...u144Id, ...u145Id, ...u146Id, ...u147Id, ...u148Id, ...u149Id, ...u150Id, ...u151Id, ...u152Id, ...u153Id, ...u154Id, ...u154bId },
 }

@@ -28,6 +28,8 @@ import PrintTalangan from './pages/print/PrintTalangan'
 import PrintRekap from './pages/print/PrintRekap'
 import PrintStatement from './pages/print/PrintStatement'
 import FleetDashboard from './pages/FleetDashboard'
+import IncentivePage from './pages/IncentivePage'
+import NotaPhone from './pages/NotaPhone'
 
 // Old-style links (/vehicles/<id>, e.g. from notifications) open the vehicle under Customers.
 function VehiclesRedirect() {
@@ -37,6 +39,8 @@ function VehiclesRedirect() {
 
 export default function App() {
   const { session, loading, needsPasswordSetup, isStaff, isFleet, offHours, connError } = useAuth()
+  // item 62: the phone page behind the nota QR needs no sign-in (the token in its address is the check)
+  if (window.location.pathname.startsWith('/n/')) return <NotaPhone />
 
   if (loading) return <FullPageSpinner />
   if (!session) return <Login />
@@ -67,6 +71,7 @@ export default function App() {
         <Route path="inventory/*" element={<InventoryArea />} />
         <Route path="reports/*" element={<ReportsArea />} />
         <Route path="search" element={<SearchPage />} />
+        <Route path="insentif" element={<IncentivePage />} />
         <Route path="settings" element={<Settings />} />
         <Route path="set-password" element={<Navigate to="/" replace />} />
         <Route path="*" element={<NotFound />} />

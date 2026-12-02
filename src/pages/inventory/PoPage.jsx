@@ -12,7 +12,9 @@ import { LINE_COLOR, RETURN_COLOR, lineAmount, lineDue, lineState, openQty, owed
 import { booksOfPayer } from '../../lib/books'
 import { BlurInput, MoreMenu, Picker, TotalRow, useRun } from '../jobs/common'
 import { JobRef, PayBadge, PoBadge, Tick } from './bits'
-import { CorrectReceivedModal, LineModal, PayModal, PoReturnModal, ReceiveModal } from './PoModals'
+import { CorrectReceivedModal, LineModal, PayModal, PoReturnModal } from './PoModals'
+import { ReceiveModal } from './ReceiveNota'
+import PoBerkas from './PoBerkas'
 import { returnValue } from './ReturnsTab'
 import AddToJobModal from './AddToJobModal'
 import { useAuth } from '../../context/AuthContext'
@@ -194,6 +196,12 @@ export default function PoPage({ id, data, reload, go, canEdit, canPay, showCost
           {cancelled && <Notice kind="warn" style={{ marginTop: 12 }}>{t('inv.po.cancelledNotice')}</Notice>}
           {po.status === 'draft' && <Notice kind="info" style={{ marginTop: 12 }}>{t('inv.po.draftNotice')}</Notice>}
           {sup?.pinned_notes && <Notice kind="warn" style={{ marginTop: 12 }}>{sup.pinned_notes}</Notice>}
+          {/* shop supplies (154): shared over the books each month, on Inventaris → Bahan bengkel */}
+          {showCost && lines.some((l) => l.supplies && Number(l.qty_cancelled) < Number(l.qty_ordered)) && (
+            <Notice kind="info" style={{ marginTop: 12 }}>{t('u154.poNotice')}{' '}
+              <Link to={`/inventory/supplies?month=${(lines.find((l) => l.supplies && l.delivered_at)?.delivered_at || today).slice(0, 7)}`}>{t('u154.poNoticeLink')}</Link>
+            </Notice>
+          )}
         </section>
 
         <section className="card" style={{ marginTop: 16 }}>
@@ -232,7 +240,7 @@ export default function PoPage({ id, data, reload, go, canEdit, canPay, showCost
                         <td>
                           <b>{item ? <Link className="plainlink" to={`/catalog/parts/${item.id}`}>{l.name}</Link> : l.name}</b>
                           <div className="muted small">
-                            {[l.line_type === 'sublet' ? t('u141.subletNote') : null, l.part_number, l.ro_service_item_id ? t('inv.line.forJob') : null, st ? t('inv.line.onHand', { n: num(st.onHand, 2) }) : null].filter(Boolean).join(' · ')}
+                            {[l.line_type === 'sublet' ? t('u141.subletNote') : null, l.supplies ? t('u154.suppliesTag') : null, l.part_number, l.ro_service_item_id ? t('inv.line.forJob') : null, st ? t('inv.line.onHand', { n: num(st.onHand, 2) }) : null].filter(Boolean).join(' · ')}
                           </div>
                           {notOnJobIds.has(l.id) && <div className="small" style={{ color: 'var(--amber-ink, #9A5B10)' }}>{t('u141.notOnJobRow', { no: jobNoOf != null ? `#${jobNo(jobNoOf)}` : '' })}</div>}
                           {Number(l.qty_cancelled) > 0 && <div className="small muted">{t('inv.line.nCancelled', { n: num(l.qty_cancelled, 2) })}</div>}
@@ -252,7 +260,7 @@ export default function PoPage({ id, data, reload, go, canEdit, canPay, showCost
                             </div>
                           ))}
                           {/* A part typed by hand: add it to the catalog (item 9, Nov 4). */}
-                          {!item && !linkOf[l.id] && l.line_type !== 'sublet' && can('edit_catalog') && <Link className="small" to={`/catalog/parts?typed=${encodeURIComponent(l.name)}`}>{t('tp.addLink')}</Link>}
+                          {!item && !linkOf[l.id] && l.line_type !== 'sublet' && !l.supplies && can('edit_catalog') && <Link className="small" to={`/catalog/parts?typed=${encodeURIComponent(l.name)}`}>{t('tp.addLink')}</Link>}
                         </td>
                         <td className="num">{num(q, 2)}</td>
                         <td className="num">{num(l.qty_delivered, 2)}</td>
@@ -321,6 +329,8 @@ export default function PoPage({ id, data, reload, go, canEdit, canPay, showCost
             </div>
           </section>
         )}
+        {/* item 62: the supplier's notas, and parts received without one */}
+        {(canEdit || showCost) && <PoBerkas po={po} canAdd={canEdit} version={data} />}
       </div>
 
       <aside className="jobside">
@@ -471,7 +481,7 @@ export default function PoPage({ id, data, reload, go, canEdit, canPay, showCost
         onDone={(n, partial) => { close(); reload(); if (partial) toast(partial, 'err'); else toast(t('u141.done', { n })) }} />
       <LineModal open={modal?.kind === 'line'} onClose={close} po={po} line={modal?.line} preset={modal?.preset} showCost={showCost}
         subletShop={subletShop} jobNoText={jobNoOf != null ? `#${jobNo(jobNoOf)}` : ''}
-        onSaved={(row) => done(modal?.line ? t('inv.line.saved') : t('inv.line.added', { name: row.name }))} />
+        onSaved={(row) => done(modal?.line ? t('inv.line.saved') : t('inv.line.added', { name: row.name }))} suppliesOk={!po.ro_id && !!po.paid_by_name && !!po.paid_by_book} suppliesNeedsBook={!po.ro_id && !!po.paid_by_name && !po.paid_by_book} />
       <ReceiveModal open={modal?.kind === 'receive'} onClose={close} po={po} supplier={sup} lines={modal?.lines || []}
         onDone={(n, partial) => { if (partial) { close(); reload(); toast(partial, 'err') } else done(t('inv.receive.done', { n })) }} />
       <PayModal open={modal?.kind === 'pay'} onClose={close} supplier={sup} items={(modal?.lines || []).map((l) => ({ line: l, po }))}

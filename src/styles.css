@@ -1066,6 +1066,27 @@ tr.totalrow td { border-top: 2px solid var(--line); }
 /* 151 (review 21): Tutup bulan lists */
 .close-list { margin: 0; padding-left: 18px; font-size: 12.5px; line-height: 1.7; }
 
+/* ---------- 154 · totals at the bottom of the lists ---------- */
+.table tr.pt-total td { font-weight: 700; border-top: 1.5px solid var(--line-strong, #c9cdd2); background: var(--head-bg); }
+.pt-booktotal { border-top: 2px solid var(--ink, #111); margin-top: 6px; padding-top: 6px; }
+.pt-booktotal b { font-size: 14px; }
+@media print {
+  .app .table tr.pt-total td { font-weight: 700; border-top: 1px solid #333; background: none; }
+  .pt-booktotal { break-inside: avoid; border-top: 1.5px solid #111; }
+  .pt-booktotal b { font-size: 11px; }
+}
+
+/* Bahan bengkel (154, item 59): who pays whom, then one part per buyer */
+.sup-chargerhead td { background: var(--head-bg); padding-top: 8px !important; }
+.sup-paytotals { max-width: 460px; }
+@media print {
+  .sup-summary ~ section.sup-newpage, section.sup-newpage ~ section.sup-newpage { break-before: page; }
+  .app .sup-card h2 { font-size: 14px; }
+  .app .sup-card .sectionlabel { font-size: 9.5px; margin: 8px 0 2px; }
+  .app .sup-chargerhead td { background: none; }
+  .sup-paytotals { break-inside: avoid; font-size: 10px; }
+}
+
 /* ---------- 153 · Tagihan PT on paper ---------- */
 @media print {
   /* each book on its own page (switch on the tab); the first one follows the title */
@@ -1084,3 +1105,41 @@ tr.totalrow td { border-top: 2px solid var(--line); }
   .pt-card .pt-group.small { font-size: 9.5px; }
   .pt-card .pt-group .sectionlabel { font-size: 9.5px; margin-bottom: 2px; }
 }
+
+/* ---------- 154b · item 62: nota photo, receive window, phone page, incentive ---------- */
+.ok-text { color: var(--green); font-weight: 700; }
+.modal.wide:has(.rcv-layout) { max-width: 980px; }
+.rcv-layout { display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap; }
+.rcv-photo { flex: 0 0 250px; min-width: 0; }
+.rcv-main { flex: 1 1 420px; min-width: 0; }
+.nota-pages { display: flex; flex-wrap: wrap; gap: 8px; }
+.nota-thumb { position: relative; border: 1px solid var(--line); border-radius: 6px; background: #fffdf6; overflow: hidden; flex: 0 0 auto; }
+.nota-thumb-btn { all: unset; cursor: zoom-in; display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; }
+.nota-thumb-btn img { width: 100%; height: 100%; object-fit: cover; }
+.nota-thumb-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.nota-pdf { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; font-weight: 800; color: var(--muted); }
+.nota-thumb-tag { position: absolute; left: 3px; bottom: 3px; font-size: 9px; font-weight: 700; background: rgba(0,0,0,.55); color: #fff; border-radius: 3px; padding: 0 4px; }
+.nota-thumb-x { position: absolute; top: 2px; right: 2px; width: 20px; height: 20px; border-radius: 50%; border: 0; background: rgba(0,0,0,.6); color: #fff; font-weight: 800; cursor: pointer; line-height: 1; }
+.nota-qr { border: 1px dashed var(--line-strong, #c9cdd2); border-radius: 10px; padding: 12px; text-align: center; margin-top: 8px; }
+.nota-qr img { display: block; margin: 0 auto; image-rendering: pixelated; }
+.nota-qr.small-qr { padding: 8px; }
+.nota-recent { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+.nota-recent-row { all: unset; cursor: pointer; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; font-size: 13px; }
+.nota-recent-row:hover, .nota-recent-row:focus-visible { border-color: var(--accent); }
+.inc-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.inc-card .dashtile { cursor: default; }
+@media (max-width: 640px) { .inc-tiles { grid-template-columns: 1fr; } .rcv-photo { flex-basis: 100%; } }
+/* the phone page behind the QR (no sign-in) */
+.nota-phone { min-height: 100vh; background: var(--bg); }
+.nota-phone-bar { background: var(--accent); color: #fff; padding: 14px 16px; font-weight: 800; }
+.nota-phone-big { width: 100%; padding: 18px !important; font-size: 17px !important; justify-content: center; }
+.nota-phone-shots { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+.nota-phone-shot { position: relative; width: 140px; height: 186px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; display: flex; align-items: center; justify-content: center; background: #fff; }
+.nota-phone-shot img { width: 100%; height: 100%; object-fit: cover; }
+.nota-phone-shot button { position: absolute; top: 4px; right: 4px; width: 28px; height: 28px; border-radius: 50%; border: 0; background: rgba(0,0,0,.6); color: #fff; font-size: 16px; font-weight: 800; }
+.nota-phone-more { width: 140px; height: 186px; border-style: dashed !important; }
+@media print {
+  .inc-person { break-inside: auto; }
+  .nota-check .sup-card + .sup-card { break-before: auto; }
+}
+@media print { .inc-person .table tr.dim td { color: #444; } }

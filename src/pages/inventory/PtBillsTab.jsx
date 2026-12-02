@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Badge, Button, Empty, Modal, Notice, PageHead } from '../../components/ui'
+import { Badge, Button, Empty, Notice, PageHead } from '../../components/ui'
 import { useShop } from '../../context/ShopContext'
 import { useT } from '../../lib/i18n'
 import { supabase, errorText } from '../../lib/supabase'
@@ -10,6 +10,9 @@ import { nameKey, payerBookLabel } from '../../lib/books'
 import { SHOW_TALANGAN_PAYBACK } from '../../lib/inventory'
 import { downloadCsv } from '../../lib/reports'
 import PrintedBy from '../../components/PrintedBy'
+import BookPicker, { ptKey, selKey } from '../../components/BookPicker'
+import NotaCheck from './NotaCheck'
+import { useAuth } from '../../context/AuthContext'
 
 // Inventory → Tagihan PT (142, Denny Nov 9): what each PT owes for a month. From the POs it pays directly (delivered
 // that month, less returns), per supplier, to check against the supplier's month-end bill; a PO the driver paid first
@@ -18,13 +21,14 @@ import PrintedBy from '../../components/PrintedBy'
 // records no payment here: the PT pays.
 const bkey = (payer, book) => `${nameKey(payer)}|${nameKey(book)}`
 // the key a book is chosen by (153): a PT's own drum without a book and its lines without a book are one choice
-const selKey = (payer, book) => `${nameKey(payer)}|${nameKey(book) || nameKey(payer)}`
-// a whole PT ticked: kept as "payer|*", so a book it gets in another month is in too (153, review)
-const ptKey = (payer) => `${nameKey(payer)}|*`
 
 export default function PtBillsTab() {
   const { t, lang } = useT()
   const { timezone, settings } = useShop()
+  const { can, roleName } = useAuth()
+  // item 62: the month's notas against the supplier's copies (Cocok / Beda)
+  const [view, setView] = useState('bills')
+  const canCheck = can('pay_supplier_bills') || roleName === 'Owner' || roleName === 'Admin'
   // opens on last month: the month whose bills are being checked (151, review 14)
   const [month, setMonth] = useState(() => {
     const [y, m] = shopToday(timezone).split('-').map(Number)
@@ -112,15 +116,21 @@ export default function PtBillsTab() {
     }
     // per section what it will receive (drum oil, shop supplies) and whether its oil price is a guess; per PT the
     // total of all its books, shown on each of its pages (153, review)
+    // the PT's total over all its books, whatever books are chosen (154, review): from every line of the month
     const ptTotals = new Map()
+    const addPt = (payer, book, a) => {
+      const k = nameKey(payer), x = ptTotals.get(k) || { total: 0, books: new Map() }
+      x.total += a; x.books.set(selKey(payer, book), (x.books.get(selKey(payer, book)) || 0) + a)
+      ptTotals.set(k, x)
+    }
+    for (const l of lines) addPt(l.payer, l.book, Number(l.amount) || 0)
+    for (const o of oil) addPt(o.payer, o.book, Number(o.amount) || 0)
+    for (const x of sup) addPt(x.payer, x.book, Number(x.share) || 0)
     for (const p of out) {
       p.recv = p.receive.reduce((a, r) => a + r.total, 0) + p.supReceive.reduce((a, x) => a + (Number(x.share) || 0), 0)
       p.estimated = p.oil.some((s) => s.lines.some((o) => o.estimated))
-      const k = nameKey(p.payer), x = ptTotals.get(k) || { total: 0, n: 0 }
-      x.total += p.total; if (p.total > 0) x.n += 1
-      ptTotals.set(k, x)
     }
-    for (const p of out) { const x = ptTotals.get(nameKey(p.payer)); p.ptTotal = x.n > 1 ? x.total : null }
+    for (const p of out) { const x = ptTotals.get(nameKey(p.payer)); p.ptTotal = x && [...x.books.values()].filter((v) => v > 0).length > 1 ? x.total : null }
     // per PT (any spelling), the books with something to pay first
     return out.sort((a, b) => nameKey(a.payer).localeCompare(nameKey(b.payer)) || (b.total > 0) - (a.total > 0) || a.label.localeCompare(b.label))
   }, [res, sel]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -160,7 +170,9 @@ export default function PtBillsTab() {
 
   // on paper the table head repeats on every page, with the PT and group above it (item 30)
   const capRow = (caption, cols) => <tr className="print-only print-cap"><th colSpan={cols}>{caption}</th></tr>
-  const lineTable = (rows, caption) => (
+  // totals at the bottom of each list (154, item 58: Denny 1 Dec "for easier reading"); a plain last row, so it isn't
+  // repeated on every page like a table footer
+  const lineTable = (rows, caption, total) => (
     <div className="table compact flush print-table">
       <table>
         <thead>{capRow(caption, 7)}<tr>
@@ -172,13 +184,14 @@ export default function PtBillsTab() {
             <tr key={l.line_id}>
               <td className="nowrap">{fmtDate(l.delivered_at, lang)}</td>
               <td className="nowrap"><Link to={`/inventory/purchase-orders/${l.po_id}`}>{l.po_number}</Link></td>
-              <td>{l.name}{l.line_type === 'sublet' && <div className="small muted">{t('u141.subletNote')}</div>}</td>
+              <td>{l.name}{l.line_type === 'sublet' && <div className="small muted">{t('u141.subletNote')}</div>}{l.supplies && <div className="small muted">{t('u154.suppliesTag')}</div>}</td>
               <td className="wide-only small pt-job">{l.ro_id ? <Link to={`/jobs/${l.ro_id}`}>#{jobNo(l.job_number)}</Link> : '—'}{l.plate && ` · ${l.plate}`}{l.company && <div className="muted no-print">{l.company}</div>}</td>
               <td className="wide-only small">{l.supplier_invoice_no || <span className="muted">—</span>}</td>
               <td className="num">{num(l.qty, 2)}</td>
               <td className="num nowrap">{rp(l.amount)}</td>
             </tr>
           ))}
+          <tr className="pt-total" data-amount={total}><td colSpan={3}>{t('u154.total')}</td><td className="wide-only" /><td className="wide-only" /><td /><td className="num nowrap">{rp(total)}</td></tr>
         </tbody>
       </table>
     </div>
@@ -187,16 +200,17 @@ export default function PtBillsTab() {
   return (
     <>
       <div className="no-print">
-        <PageHead title={t('u142.ptBillsTitle')} sub={t('u142.ptBillsSub')} actions={
+        <PageHead title={view === 'notas' ? t('u62.chk.title') : t('u142.ptBillsTitle')} sub={view === 'notas' ? t('u62.chk.sub') : t('u142.ptBillsSub')} actions={
           <div className="row wrap" style={{ gap: 6 }}>
             <Button size="sm" icon="chevronLeft" onClick={() => shift(-1)} aria-label={t('u142.prevMonth')} />
             <input type="month" className="input" style={{ width: 160 }} value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} aria-label={t('u142.month')} />
             <Button size="sm" icon="chevronRight" onClick={() => shift(1)} aria-label={t('u142.nextMonth')} />
-            {bookOptions.length > 0 && (
+            <Button size="sm" icon="receipt" onClick={() => setView(view === 'notas' ? 'bills' : 'notas')}>{view === 'notas' ? t('u62.chk.backBills') : t('u62.chk.button')}</Button>
+            {view === 'bills' && bookOptions.length > 0 && (
               <Button size="sm" onClick={() => setPicking(true)}>{allShown ? t('u153.booksAll') : t('u153.booksSome', { n: shownBooks.length, of: bookOptions.length })}</Button>
             )}
-            <label className="row small" style={{ gap: 4 }}><input type="checkbox" checked={perPage} onChange={(e) => setPerPage(e.target.checked)} />{t('u153.bookPerPage')}</label>
-            <Button size="sm" onClick={csv} disabled={!hasRows}>{t('u145.csv')}</Button>
+            {view === 'bills' && <label className="row small" style={{ gap: 4 }}><input type="checkbox" checked={perPage} onChange={(e) => setPerPage(e.target.checked)} />{t('u153.bookPerPage')}</label>}
+            {view === 'bills' && <Button size="sm" onClick={csv} disabled={!hasRows}>{t('u145.csv')}</Button>}
             <Button size="sm" icon="print" onClick={() => window.print()}>{t('u142.print')}</Button>
           </div>
         } />
@@ -205,9 +219,10 @@ export default function PtBillsTab() {
       {unfinished && <div className="no-print" style={{ marginBottom: 12 }}><Notice kind="warn">{t('u151.ptNotClosed', { date: fmtDate(today, lang) })}</Notice></div>}
       <div className="print-only print-title">
         <div className="small">{settings?.shop_name || settings?.legal_name}</div>
-        <h1>{t('u142.ptBillsTitle')}{unfinished && ` · ${t('u151.provisional')}`}</h1>
-        <div>{unfinished ? t('u151.monthSoFar', { month: monthLabel, date: fmtDate(today, lang) }) : monthLabel} · {bookLabel}</div>
+        <h1>{view === 'notas' ? t('u62.chk.title') : t('u142.ptBillsTitle')}{unfinished && ` · ${t('u151.provisional')}`}</h1>
+        <div>{unfinished ? t('u151.monthSoFar', { month: monthLabel, date: fmtDate(today, lang) }) : monthLabel}{view === 'bills' && ` · ${bookLabel}`}</div>
       </div>
+      {view === 'notas' ? <NotaCheck month={month} canCheck={canCheck} /> : <>
       {res?.error && <Notice kind="err">{errorText(res.error, t)}</Notice>}
       {!res ? <div className="muted">{t('common.loading')}</div> : groups.length === 0 && sel && bookOptions.length > 0 ? (
         <div className="card"><Empty icon="receipt" title={t('u153.noneChosen')}><Button size="sm" onClick={() => setSel(null)}>{t('u153.showAll')}</Button></Empty></div>
@@ -222,14 +237,13 @@ export default function PtBillsTab() {
             {(p.total > 0 || !p.recv) && <b>{rp(p.total)}</b>}
           </div>
           {/* each book's pages are handed out on their own: the month on each, and the PT's total over its books */}
-          <div className="small pt-sub" style={{ marginTop: -4, marginBottom: 8 }}>
-            <div className="print-only">{unfinished ? `${t('u151.monthSoFar', { month: monthLabel, date: fmtDate(today, lang) })} · ${t('u151.provisional')}` : monthLabel}</div>
-            {p.ptTotal != null && <div className="muted">{t('u153.ptTotal', { payer: p.payer, amount: rp(p.ptTotal) })}</div>}
+          <div className="small pt-sub print-only" style={{ marginTop: -4, marginBottom: 8 }}>
+            {unfinished ? `${t('u151.monthSoFar', { month: monthLabel, date: fmtDate(today, lang) })} · ${t('u151.provisional')}` : monthLabel}
           </div>
           {p.sups.map((s) => (
             <div key={s.name} className="pt-group" style={{ marginBottom: 12 }}>
               <div className="row pt-grouphead" style={{ gap: 8 }}><b>{s.name || '—'}</b><div className="spacer" /><span className="small">{rp(s.total)}</span></div>
-              {lineTable(s.lines, `${p.label} · ${s.name || '—'} · ${rp(s.total)}`)}
+              {lineTable(s.lines, `${p.label} · ${s.name || '—'}`, s.total)}
             </div>
           ))}
           {/* a PO the driver paid first: owed to the driver (145, item 35) */}
@@ -241,7 +255,7 @@ export default function PtBillsTab() {
                 {SHOW_TALANGAN_PAYBACK && (s.talangan?.reimbursed_on ? <Badge color="green">{t('u145.reimbursedOn', { date: fmtDate(s.talangan.reimbursed_on, lang) })}</Badge> : <Badge color="amber">{t('u145.notReimbursed')}</Badge>)}
                 <div className="spacer" /><span className="small">{rp(s.total)}</span>
               </div>
-              {lineTable(s.lines, [p.label, t('u145.talanganTo', { name: s.name }), t('u145.talanganAt', { supplier: s.supplier || '—' }), s.talangan?.nota && t('u145.notaNo', { no: s.talangan.nota }), rp(s.total)].filter(Boolean).join(' · '))}
+              {lineTable(s.lines, [p.label, t('u145.talanganTo', { name: s.name }), t('u145.talanganAt', { supplier: s.supplier || '—' }), s.talangan?.nota && t('u145.notaNo', { no: s.talangan.nota })].filter(Boolean).join(' · '), s.total)}
             </div>
           ))}
           {/* the month's oil from another PT's or book's drum (145, item 29) */}
@@ -254,7 +268,7 @@ export default function PtBillsTab() {
               </div>
               <div className="table compact flush print-table">
                 <table>
-                  <thead>{capRow([p.label, t('u145.drumOilTo', { owner: payerBookLabel(s.payer, s.book) }), s.open <= 0 ? t('u145.drumPaidUp') : t('u150.drumOpenAll', { n: s.drumIds.size, amount: rp(s.open) }), rp(s.total)].join(' · '), 7)}<tr><th>{t('u145.col.date')}</th><th>{t('u151.shopInvoice')}</th><th>{t('u145.col.oil')}</th><th className="wide-only">{t('u145.col.truck')}</th>
+                  <thead>{capRow([p.label, t('u145.drumOilTo', { owner: payerBookLabel(s.payer, s.book) }), s.open <= 0 ? t('u145.drumPaidUp') : t('u150.drumOpenAll', { n: s.drumIds.size, amount: rp(s.open) })].join(' · '), 7)}<tr><th>{t('u145.col.date')}</th><th>{t('u151.shopInvoice')}</th><th>{t('u145.col.oil')}</th><th className="wide-only">{t('u145.col.truck')}</th>
                     <th className="num">{t('u142.litres')}</th><th className="num">{t('u145.col.perL')}</th><th className="num">{t('inv.col.amount')}</th></tr></thead>
                   <tbody>
                     {s.lines.map((o, i) => (
@@ -268,6 +282,7 @@ export default function PtBillsTab() {
                         <td className="num nowrap">{rp(o.amount)}</td>
                       </tr>
                     ))}
+                    <tr className="pt-total" data-amount={s.total}><td colSpan={3}>{t('u154.total')}</td><td className="wide-only" /><td className="num">{num(s.lines.reduce((a, o) => a + (Number(o.litres) || 0), 0), 2)}</td><td /><td className="num nowrap">{rp(s.total)}</td></tr>
                   </tbody>
                 </table>
               </div>
@@ -282,7 +297,7 @@ export default function PtBillsTab() {
               </div>
               <div className="table compact flush print-table">
                 <table>
-                  <thead>{capRow(`${p.label} · ${t('u152.pt.head')} · ${rp(p.supplies.reduce((a, x) => a + (Number(x.share) || 0), 0))}`, 4)}<tr><th>{t('u152.col.to')}</th><th className="num">{t('u152.col.vehicles')}</th><th className="num">{t('u152.col.share')}</th><th className="num">{t('u152.col.open')}</th></tr></thead>
+                  <thead>{capRow(`${p.label} · ${t('u152.pt.head')}`, 4)}<tr><th>{t('u152.col.to')}</th><th className="num">{t('u152.col.vehicles')}</th><th className="num">{t('u152.col.share')}</th><th className="num">{t('u152.col.open')}</th></tr></thead>
                   <tbody>
                     {p.supplies.map((x, i) => (
                       <tr key={i}>
@@ -292,6 +307,8 @@ export default function PtBillsTab() {
                         <td className="num nowrap">{Number(x.open) > 0 ? rp(x.open) : <Badge color="green">{t('u145.drumPaidUp')}</Badge>}</td>
                       </tr>
                     ))}
+                    <tr className="pt-total" data-amount={p.supplies.reduce((a, x) => a + (Number(x.share) || 0), 0)}><td>{t('u154.total')}</td><td /><td className="num nowrap">{rp(p.supplies.reduce((a, x) => a + (Number(x.share) || 0), 0))}</td>
+                      <td className="num nowrap">{rp(p.supplies.reduce((a, x) => a + (Number(x.open) || 0), 0))}</td></tr>
                   </tbody>
                 </table>
               </div>
@@ -315,67 +332,21 @@ export default function PtBillsTab() {
               <div className="muted">{t('u145.drumReceiveHint')}</div>
             </div>
           )}
+          {/* the book's total at the end, and the PT's over all its books (154, item 58) */}
+          {p.total > 0 && (
+            <div className="pt-booktotal">
+              <div className="row" style={{ gap: 8 }}><b>{t('u154.bookTotal', { book: p.label })}</b><div className="spacer" /><b>{rp(p.total)}</b></div>
+              {p.ptTotal != null && <div className="row small muted" style={{ gap: 8 }}><span>{t('u154.ptTotal', { payer: p.payer })}</span><div className="spacer" /><span>{rp(p.ptTotal)}</span></div>}
+            </div>
+          )}
           {p.estimated && <div className="print-only small" style={{ marginTop: 4 }}>{t('u151.estimatedNote')}</div>}
         </section>
       ))}
       <div className="hint no-print">{t('u142.ptBillsHint')} {t('u145.ptBillsHint')}</div>
+      </>}
       {/* on paper: what "*" means, and who printed it (151, reviews 19 and 91) */}
       <div className="print-only"><PrintedBy lang={lang} timezone={timezone} /></div>
       {picking && <BookPicker options={bookOptions} isOn={(o) => inSel(o.payer, o.book)} onClose={() => setPicking(false)} onPick={(s) => { setSel(s); setPicking(false) }} />}
     </>
-  )
-}
-
-// Choose the books to show and print (153): per PT a tick for all its books, and each book on its own
-function BookPicker({ options, isOn, onClose, onPick }) {
-  const { t } = useT()
-  // a choice made in another month: only this month's books count (a book missing here stays out of the count)
-  const [on, setOn] = useState(() => new Set(options.filter(isOn).map((o) => o.key)))
-  const byPayer = useMemo(() => {
-    const m = new Map()
-    for (const o of options) {
-      const k = nameKey(o.payer)
-      if (!m.has(k)) m.set(k, { payer: o.payer, books: [] })
-      m.get(k).books.push(o)
-    }
-    return [...m.values()].sort((a, b) => a.payer.localeCompare(b.payer))
-  }, [options])
-  const flip = (keys, v) => setOn((s) => { const n = new Set(s); for (const k of keys) { if (v) n.add(k); else n.delete(k) } return n })
-  // a PT with all its books ticked is kept as the whole PT; otherwise the books one by one
-  const apply = () => {
-    if (on.size === options.length) return onPick(null)
-    const out = new Set()
-    for (const g of byPayer) {
-      if (g.books.every((b) => on.has(b.key))) out.add(ptKey(g.payer))
-      else for (const b of g.books) if (on.has(b.key)) out.add(b.key)
-    }
-    onPick(out)
-  }
-  return (
-    <Modal open title={t('u153.pickTitle')} onClose={onClose}
-      footer={<><Button onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" disabled={on.size === 0} onClick={apply}>{t('u153.show', { n: on.size })}</Button></>}>
-      <div className="row" style={{ gap: 10, marginBottom: 10 }}>
-        <button type="button" className="linkbtn small" onClick={() => setOn(new Set(options.map((o) => o.key)))}>{t('u153.all')}</button>
-        <button type="button" className="linkbtn small" onClick={() => setOn(new Set())}>{t('u153.none')}</button>
-      </div>
-      {byPayer.map((g) => {
-        const keys = g.books.map((b) => b.key)
-        const n = keys.filter((k) => on.has(k)).length
-        return (
-          <div key={g.payer} style={{ marginBottom: 10 }}>
-            <label className="row" style={{ gap: 6, fontWeight: 700 }}>
-              <input type="checkbox" checked={n === keys.length} ref={(el) => { if (el) el.indeterminate = n > 0 && n < keys.length }}
-                onChange={(e) => flip(keys, e.target.checked)} />{g.payer || '—'}
-            </label>
-            {g.books.length > 1 || nameKey(g.books[0].book) !== nameKey(g.payer) ? g.books.map((b) => (
-              <label key={b.key} className="row small" style={{ gap: 6, marginLeft: 22 }}>
-                <input type="checkbox" checked={on.has(b.key)} onChange={(e) => flip([b.key], e.target.checked)} />{b.book || t('u143.noBook')}
-              </label>
-            )) : null}
-          </div>
-        )
-      })}
-      <div className="hint">{t('u153.pickHint')}</div>
-    </Modal>
   )
 }

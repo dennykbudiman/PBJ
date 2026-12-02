@@ -20,6 +20,7 @@ export const NAV = [
   { to: '/catalog', key: 'nav.catalog', icon: 'book' },
   { to: '/inventory', key: 'nav.inventory', icon: 'packages' },
   { to: '/reports', key: 'nav.reports', icon: 'chart-bar', perm: 'view_reports' },
+  { to: '/insentif', key: 'nav.incentive', icon: 'wallet', ownerAdmin: true },   // item 62 (154b): Pemilik/Admin only
 ]
 
 // The "+" quick-create menu. Each entry switches on as its screen is built.
@@ -147,6 +148,7 @@ export function routeTitleFor(pathname, t, isFleet) {
   if (area === 'calendar') return t('nav.calendar')
   if (area === 'search') return t('title.search')
   if (area === 'settings') return t('nav.settings')
+  if (area === 'insentif') return t('nav.incentive')
   if (area === 'jobs') return sub === 'new' ? t('title.newJob') : t('nav.jobs')
   if (AREA_TABS[area]) {
     const main = t(area === 'customers' && isFleet ? 'nav.myFleet' : AREA_NAV[area])
@@ -159,11 +161,11 @@ export function routeTitleFor(pathname, t, isFleet) {
 
 export default function Layout() {
   const { t } = useT()
-  const { can, isFleet } = useAuth()
+  const { can, isFleet, roleName } = useAuth()
   const { pathname } = useLocation()
   useEffect(() => { setRouteTitle(routeTitleFor(pathname, t, isFleet)) }, [pathname, t, isFleet])
   useEffect(() => () => setRouteTitle(''), []) // signed out: the sign-in page shows just the shop name
-  const nav = isFleet ? FLEET_NAV : NAV.filter((n) => !n.perm || can(n.perm))
+  const nav = isFleet ? FLEET_NAV : NAV.filter((n) => (!n.perm || can(n.perm)) && (!n.ownerAdmin || roleName === 'Owner' || roleName === 'Admin'))
   return (
     <div className="app">
       <header className="topnav">

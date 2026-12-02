@@ -12,6 +12,7 @@ import { rpShort } from '../lib/customers'
 import { dayLabel } from '../lib/calendar'
 import { useOwnerAdmin } from '../components/Paperwork'
 import StatementMenu from '../components/StatementMenu'
+import IncentiveCard from '../components/IncentiveCard'
 
 // Chart colours: categorical slots 1 and 2 (checked for colour-blind separation and contrast on white).
 const C_INVOICED = '#2a78d6'
@@ -53,6 +54,8 @@ export default function Dashboard() {
       <PageHead title={t('dash.hello', { name: first })} sub={d ? dayLabel(d.today, lang, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : t('dash.sub')}
         actions={ownerAdmin ? <StatementMenu /> : null} />
       {error && <Notice kind="err" style={{ marginBottom: 12 }}>{errorText(error, t)}</Notice>}
+      {/* item 62: "Bonus bulan ini" (the person on the incentive; Pemilik/Admin see everyone on it) */}
+      <IncentiveCard ownerAdmin={ownerAdmin} />
       {!d ? !error && <div className="muted">{t('common.loading')}</div> : (
         <>
           <div className="row" style={{ alignItems: 'baseline' }}>
