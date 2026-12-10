@@ -11,6 +11,7 @@ import { shopToday } from '../../lib/customers'
 import { openQty } from '../../lib/inventory'
 import { addDays } from '../../lib/calendar'
 import { addNotaPage, phoneLink, readNota, removeNotaPage } from '../../lib/nota'
+import { payerBookLabel } from '../../lib/books'
 
 // Item 62 (update 154b, Denny 1 Dec): "Terima part" needs a photo of the supplier's nota. The photo comes from this
 // computer or from a phone (QR, no sign-in on the phone); Claude can read it and staff check what it read; Pemilik/Admin
@@ -148,6 +149,11 @@ export function ReceiveModal({ open, onClose, po, supplier, lines, onDone }) {
   const [ack, setAck] = useState(false)
   const [override, setOverride] = useState(null)  // { reason, fault }
   const [askOverride, setAskOverride] = useState(false)
+  // 155 (item 63): "Nota menyusul": the parts are here, the nota isn't; a photo of the stamped PO or surat jalan instead
+  const [later, setLater] = useState(false)
+  // 155 (item 65): drums made from the bulk oil received now, and the old drums of that oil closed
+  const [dinfo, setDinfo] = useState(null)
+  const [drumSel, setDrumSel] = useState({})      // line id → { mode: 'new' | 'none' | 'add:<drum>', count, opened, close: { drum: { on, adjust, split } } }
 
   useEffect(() => {
     if (!open) return
@@ -155,10 +161,19 @@ export function ReceiveModal({ open, onClose, po, supplier, lines, onDone }) {
     setF({ delivered: today, invoice_no: '', invoice_date: '', due: '', amount: '' })
     setErr({}); setFail(null); setPages([]); setNotaId(null); setStartErr(null); setExisting(null); setRecent(null); setShowRecent(false)
     setRead(null); setReadMsg(null); autoRead.current = false; setWarnings([]); setAck(false); setOverride(null)
-    setReading(false); setReadLoaded(false); setReadAt(null)
+    setReading(false); setReadLoaded(false); setReadAt(null); setLater(false); setDinfo(null); setDrumSel({})
     session.current += 1
     let live = true
-    supabase.from('nota_settings').select('required, read_on').maybeSingle().then(({ data }) => { if (live) setCfg(data || { required: false, read_on: false }) })
+    supabase.from('nota_settings').select('required, read_on, later_days').maybeSingle().then(({ data }) => { if (live) setCfg(data || { required: false, read_on: false, later_days: 7 }) })
+    supabase.rpc('po_drum_info', { p_po: po.id }).then(({ data }) => {
+      if (!live || !data) return
+      setDinfo(data)
+      // a line that has a drum from an earlier delivery: the rest goes into it; else a new drum when the PO has a paying PT
+      setDrumSel(Object.fromEntries((data.lines || []).map((x) => {
+        const last = (x.drums || [])[x.drums.length - 1]
+        return [x.line_id, { mode: last ? `add:${last.id}` : data.payer && !x.no_drum ? 'new' : 'none', count: '1', opened: '', close: {} }]
+      })))
+    })
     supabase.rpc('nota_start', { p_po: po.id }).then(({ data, error }) => {
       if (!live) return
       if (error) setStartErr(errorText(error, t)); else setNotaId(data)
@@ -202,10 +217,10 @@ export function ReceiveModal({ open, onClose, po, supplier, lines, onDone }) {
   }
   // Claude reads the nota once the pages stop coming (a few seconds after the last one), when switched on (review)
   useEffect(() => {
-    if (!(cfg?.read_on && readLoaded && notaId && pages.length > 0 && !existing && !autoRead.current)) return undefined
+    if (!(cfg?.read_on && readLoaded && notaId && pages.length > 0 && !existing && !later && !autoRead.current)) return undefined
     const id = setTimeout(() => { autoRead.current = true; doRead() }, 7000)
     return () => clearTimeout(id)
-  }, [cfg, readLoaded, notaId, pages.length, existing]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [cfg, readLoaded, notaId, pages.length, existing, later]) // eslint-disable-line react-hooks/exhaustive-deps
   const readStale = !!read && !!readAt && pages.some((p) => p.created_at > readAt)
 
   const take = useMemo(() => lines.map((l) => {
@@ -216,7 +231,7 @@ export function ReceiveModal({ open, onClose, po, supplier, lines, onDone }) {
 
   // what doesn't match: worked out by the database for the lines taken now
   useEffect(() => {
-    if (!open || !notaId || existing || !pages.length) { setWarnings([]); return undefined }
+    if (!open || !notaId || existing || later || !pages.length) { setWarnings([]); return undefined }
     const seq = ++warnSeq.current
     const id = setTimeout(async () => {
       const p_lines = take.filter((x) => x.q > 0).map((x) => ({ id: x.l.id, qty: x.q }))
@@ -224,15 +239,19 @@ export function ReceiveModal({ open, onClose, po, supplier, lines, onDone }) {
       if (seq === warnSeq.current) setWarnings(Array.isArray(data) ? data : [])
     }, 400)
     return () => clearTimeout(id)
-  }, [open, notaId, existing, pages.length, take, f.invoice_no, amount, read]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open, notaId, existing, later, pages.length, take, f.invoice_no, amount, read]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setAck(false) }, [JSON.stringify(warnings)]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const terms = po.payment_terms_days ?? supplier?.payment_terms_days ?? 0
-  const autoDue = addDays(f.invoice_date || f.delivered || today, Number(terms) || 0)
+  const autoDue = addDays((later ? '' : f.invoice_date) || f.delivered || today, Number(terms) || 0)
   const required = !!cfg?.required
-  const hasNota = !!existing || pages.length > 0
-  const blocked = required && !hasNota && !override
+  const hasNota = !later && (!!existing || pages.length > 0)
+  const blocked = later ? !pages.length : required && !hasNota && !override
   const needAck = warnings.length > 0 && !ack
+  const laterDays = Number(cfg?.later_days) || 7
+  // the oil lines taken now that can become a drum (stock PO, bulk oil in litres)
+  const drumLines = (dinfo?.stock_po ? dinfo.lines || [] : []).map((x) => ({ x, q: take.find((y) => y.l.id === x.line_id)?.q || 0 })).filter((y) => y.q > 0)
+  const setDrum = (id, patch) => setDrumSel((s) => ({ ...s, [id]: { ...s[id], ...patch } }))
 
   const save = () => once(async () => {
     const e = {}
@@ -246,17 +265,31 @@ export function ReceiveModal({ open, onClose, po, supplier, lines, onDone }) {
     if (f.invoice_date && f.invoice_date > today) e.invoice_date = t('inv.err.future')
     if (amount != null && !(amount >= 0)) e.amount = t('u62.errAmount')
     if (!rows.length && !Object.keys(e).length) e.none = t('inv.receive.none')
+    // the drums to make from the oil taken now (65)
+    const drums = []
+    for (const { x } of drumLines) {
+      const d = drumSel[x.line_id] || {}
+      if (!d.mode || d.mode === 'none') continue
+      if (d.mode.startsWith('add:')) { drums.push({ line: x.line_id, add_to: d.mode.slice(4) }); continue }
+      const cnt = Number(d.count)
+      if (!Number.isInteger(cnt) || cnt < 1 || cnt > 10) e[`dc${x.line_id}`] = t('u155.errCount')
+      const opened = d.opened || f.delivered
+      if (opened && opened > today) e[`do${x.line_id}`] = t('inv.err.future')
+      drums.push({ line: x.line_id, count: cnt, opened_on: opened,
+        close: Object.entries(d.close || {}).filter(([, c]) => c.on).map(([drum, c]) => ({ drum, adjust: c.adjust !== false, split: c.split !== false })) })
+    }
     setErr(e)
     if (Object.keys(e).length || blocked || needAck) return
     setBusy(true); setFail(null)
     const { data, error } = await supabase.rpc('po_receive_lines', {
-      p_po: po.id, p_lines: rows, p_delivered: f.delivered, p_invoice_no: f.invoice_no.trim() || null, p_invoice_date: f.invoice_date || null,
-      p_due: f.due || autoDue, p_nota: existing ? existing.id : hasNota ? notaId : null, p_amount: existing ? null : amount,
-      p_override: !hasNota && override ? override.reason : null, p_advisor_fault: !hasNota && override ? override.fault : false,
+      p_po: po.id, p_lines: rows, p_delivered: f.delivered, p_invoice_no: later ? null : f.invoice_no.trim() || null, p_invoice_date: later ? null : f.invoice_date || null,
+      p_due: f.due || autoDue, p_nota: later ? notaId : existing ? existing.id : hasNota ? notaId : null, p_amount: later || existing ? null : amount,
+      p_override: !later && !hasNota && override ? override.reason : null, p_advisor_fault: !later && !hasNota && override ? override.fault : false,
+      p_nota_later: later, p_drums: drums.length ? drums : null,
     })
     setBusy(false)
     if (error) return setFail(errorText(error, t))
-    onDone(data?.lines || rows.length)
+    onDone(data?.lines || rows.length, null, { drums: Number(data?.drums) || 0, later: later ? laterDays : null })
   })
 
   const W = (w) => {
@@ -277,7 +310,12 @@ export function ReceiveModal({ open, onClose, po, supplier, lines, onDone }) {
       {err.none && <Notice kind="err" style={{ marginBottom: 10 }}>{err.none}</Notice>}
       <div className="rcv-layout">
         <div className="rcv-photo">
-          <div className="sectionlabel" style={{ marginTop: 0 }}>{required ? t('u62.photoRequired') : t('u62.photoOptional')}</div>
+          <label className="rcv-later">
+            <input type="checkbox" checked={later} onChange={(e) => { setLater(e.target.checked); if (e.target.checked) { setExisting(null); setOverride(null); setShowRecent(false) } }} />
+            <span><b>{t('u155.later')}</b> <span className="small muted">· {t('u155.laterSub')}</span></span>
+          </label>
+          {later && <div className="small" style={{ margin: '4px 0 8px' }}>{t('u155.laterHint', { n: laterDays })}</div>}
+          <div className="sectionlabel" style={{ marginTop: 0 }}>{later ? t('u155.proofLabel') : required ? t('u62.photoRequired') : t('u62.photoOptional')}</div>
           {existing ? (
             <div>
               <NotaPages pages={existing.first_page ? [{ path: existing.first_page, mime: /\.pdf$/.test(existing.first_page) ? 'application/pdf' : 'image/jpeg' }] : []} size={92} />
@@ -290,7 +328,7 @@ export function ReceiveModal({ open, onClose, po, supplier, lines, onDone }) {
           ) : startErr ? <Notice kind="err">{startErr}</Notice> : !notaId ? <div className="muted small">{t('common.loading')}</div> : (
             <NotaCapture notaId={notaId} pages={pages} onPages={setPages} />
           )}
-          {!existing && !pages.length && recent?.length > 0 && (
+          {!existing && !later && !pages.length && recent?.length > 0 && (
             <div style={{ marginTop: 10 }}>
               <button type="button" className="linkbtn small" onClick={() => setShowRecent((v) => !v)}>{t('u62.sameNota')}</button>
               {showRecent && (
@@ -307,19 +345,20 @@ export function ReceiveModal({ open, onClose, po, supplier, lines, onDone }) {
         </div>
 
         <div className="rcv-main">
-          {blocked && (
+          {blocked && later && <Notice kind="warn" style={{ marginBottom: 10 }}>{t('u155.proofLocked')}</Notice>}
+          {blocked && !later && (
             <Notice kind="warn" style={{ marginBottom: 10 }}>
               {t('u62.rcvLocked')}{' '}
               {ownerAdmin && <button type="button" className="linkbtn small" onClick={() => setAskOverride(true)}>{t('u62.overrideLink')}</button>}
             </Notice>
           )}
-          {!hasNota && override && (
+          {!later && !hasNota && override && (
             <Notice kind="info" style={{ marginBottom: 10 }}>
               {t('u62.overrideSet', { reason: override.reason })}{override.fault ? ` · ${t('u62.advisorFault')}` : ''}{' '}
               <button type="button" className="linkbtn small" onClick={() => setOverride(null)}>{t('common.cancel')}</button>
             </Notice>
           )}
-          {!existing && pages.length > 0 && cfg?.read_on && (
+          {!existing && !later && pages.length > 0 && cfg?.read_on && (
             <div className="row wrap" style={{ gap: 8, marginBottom: 6 }}>
               <span className="sectionlabel" style={{ margin: 0 }}>{t('u62.readBy')}</span>
               {reading ? <span className="small muted">{t('u62.reading')}</span>
@@ -368,11 +407,14 @@ export function ReceiveModal({ open, onClose, po, supplier, lines, onDone }) {
           {read && (read.lines || []).some((x) => !x.po_line_id) && (
             <div className="small muted" style={{ marginTop: 4 }}>{t('u62.extraLines', { list: read.lines.filter((x) => !x.po_line_id).map((x) => x.name).join(', ') })}</div>
           )}
+          {drumLines.length > 0 && (
+            <DrumBox info={dinfo} rows={drumLines} sel={drumSel} setDrum={setDrum} err={err} delivered={f.delivered || today} today={today} />
+          )}
           <div className="formgrid" style={{ marginTop: 12 }}>
             <Input type="date" label={t('inv.receive.date')} value={f.delivered || ''} max={today} onChange={(e) => setF({ ...f, delivered: e.target.value })} error={err.delivered} />
-            <Input label={t('u62.notaNo')} value={f.invoice_no || ''} maxLength={100} onChange={(e) => setF({ ...f, invoice_no: e.target.value })} placeholder={t('inv.receive.invoiceNoEx')} />
-            <Input type="date" label={t('u62.notaDate')} value={f.invoice_date || ''} max={today} onChange={(e) => setF({ ...f, invoice_date: e.target.value })} error={err.invoice_date} />
-            {!existing && <Input label={t('u62.notaTotal')} value={f.amount || ''} prefix="Rp" inputMode="numeric" onChange={(e) => setF({ ...f, amount: e.target.value })} error={err.amount} hint={t('u62.notaTotalHint')} />}
+            {!later && <Input label={t('u62.notaNo')} value={f.invoice_no || ''} maxLength={100} onChange={(e) => setF({ ...f, invoice_no: e.target.value })} placeholder={t('inv.receive.invoiceNoEx')} />}
+            {!later && <Input type="date" label={t('u62.notaDate')} value={f.invoice_date || ''} max={today} onChange={(e) => setF({ ...f, invoice_date: e.target.value })} error={err.invoice_date} />}
+            {!existing && !later && <Input label={t('u62.notaTotal')} value={f.amount || ''} prefix="Rp" inputMode="numeric" onChange={(e) => setF({ ...f, amount: e.target.value })} error={err.amount} hint={t('u62.notaTotalHint')} />}
             <Input type="date" label={t('inv.receive.due')} value={f.due || ''} onChange={(e) => setF({ ...f, due: e.target.value })}
               hint={f.due ? null : t('inv.receive.dueAuto', { date: fmtDate(autoDue, lang), n: terms })} />
           </div>
@@ -388,6 +430,86 @@ export function ReceiveModal({ open, onClose, po, supplier, lines, onDone }) {
       {askOverride && <OverrideModal po={po} supplier={supplier} n={take.filter((x) => x.q > 0).length}
         onClose={() => setAskOverride(false)} onOk={(o) => { setOverride(o); setAskOverride(false) }} />}
     </Modal>
+  )
+}
+
+// 155 (item 65): the bulk oil received now becomes a drum (or goes into the drum made from an earlier delivery of the
+// same line); the drums of that oil that ran out are closed on the day the new one is in use, with their difference.
+function DrumBox({ info, rows, sel, setDrum, err, delivered, today }) {
+  const { t, lang } = useT()
+  const owner = info?.payer ? payerBookLabel(info.payer, info.book) : null
+  // an old drum ticked on one line isn't offered on another (closing it twice would fail the receive)
+  const tickedOn = (drumId) => rows.find(({ x }) => sel[x.line_id]?.mode === 'new' && sel[x.line_id]?.close?.[drumId]?.on)?.x.line_id
+  return (
+    <div className="rcv-drums">
+      <div className="sectionlabel" style={{ marginTop: 0 }}>{t('u155.drumBox')}</div>
+      {!owner && <Notice kind="warn" style={{ marginBottom: 8 }}>{t('u155.drumNeedsPayer')}</Notice>}
+      {rows.map(({ x, q }) => {
+        const d = sel[x.line_id] || { mode: 'none', count: '1', opened: '', close: {} }
+        const unit = x.unit || 'L'
+        const cnt = Number(d.count)
+        const per = Number.isInteger(cnt) && cnt >= 1 && cnt <= 10 ? Math.round((q / cnt) * 100) / 100 : null
+        const opened = d.opened || delivered
+        const setClose = (id, patch) => setDrum(x.line_id, { close: { ...d.close, [id]: { ...(d.close?.[id] || { adjust: true, split: true }), ...patch } } })
+        return (
+          <div key={x.line_id} className="rcv-drum">
+            <div className="row wrap" style={{ gap: 8 }}>
+              <span>{t('u155.drumFor', { name: x.oil, qty: num(q, 2), unit })}</span>
+              <div className="spacer" />
+              <select className="select" style={{ width: 'auto' }} value={d.mode} onChange={(e) => setDrum(x.line_id, { mode: e.target.value })} aria-label={t('u155.drumBox')}>
+                {owner && <option value="new">{t('u155.drumNew')}</option>}
+                {(x.drums || []).map((y) => <option key={y.id} value={`add:${y.id}`}>{t('u155.drumAddTo', { date: fmtDate(y.opened_on, lang), litres: num(y.litres, 2), unit })}</option>)}
+                <option value="none">{t('u155.drumNone')}</option>
+              </select>
+            </div>
+            {d.mode.startsWith('add:') && <div className="small ok-text">{t('u155.drumAddSummary', { qty: num(q, 2), unit })}</div>}
+            {d.mode === 'new' && (
+              <>
+                <div className="row wrap" style={{ gap: 10, marginTop: 6, alignItems: 'flex-end' }}>
+                  <Input label={t('u155.drumCount')} value={d.count} inputMode="numeric" fieldClass="rcv-drumcount" onChange={(e) => setDrum(x.line_id, { count: e.target.value })} error={err[`dc${x.line_id}`]} />
+                  <Input type="date" label={t('u155.drumOpened')} value={opened} max={today} onChange={(e) => setDrum(x.line_id, { opened: e.target.value })} error={err[`do${x.line_id}`]} />
+                </div>
+                <div className="small ok-text">{per == null ? null : t(x.cost_per_l == null ? 'u155.drumSummaryNoPrice' : 'u155.drumSummary', { count: cnt, litres: num(per, 2), unit, price: rp(x.cost_per_l), owner })}</div>
+                {(x.open_drums || []).length > 0 && (
+                  <div style={{ marginTop: 6 }}>
+                    <div className="small muted">{t('u155.openDrums')}</div>
+                    {x.open_drums.filter((o) => !tickedOn(o.id) || tickedOn(o.id) === x.line_id).map((o) => {
+                      const c = d.close?.[o.id] || {}
+                      const now = opened === today   // the numbers are as of today; closing earlier moves later oil off it
+                      const used = Number(o.diff?.used) || 0
+                      const size = Number(o.diff?.litres) || 0
+                      const bought = Number(o.diff?.nominal) || size
+                      return (
+                        <div key={o.id} className="rcv-olddrum">
+                          <label className="inlinecheck" style={{ display: 'flex' }}>
+                            <input type="checkbox" checked={!!c.on} onChange={(e) => setClose(o.id, { on: e.target.checked })} />
+                            <span>{t('u155.openDrumLine', { owner: payerBookLabel(o.payer, o.book), date: fmtDate(o.opened_on, lang), used: num(used, 2), size: num(bought, 2), unit })}
+                              {' · '}<b>{t('u155.closeOld', { date: fmtDate(opened > o.opened_on ? opened : o.opened_on, lang) })}</b></span>
+                          </label>
+                          {c.on && (used > bought || !now) && (
+                            <label className="inlinecheck small" style={{ display: 'flex', marginLeft: 24 }}>
+                              <input type="checkbox" checked={c.adjust !== false} onChange={(e) => setClose(o.id, { adjust: e.target.checked })} />
+                              <span>{now ? t('u155.adjust', { used: num(used, 2), size: num(bought, 2), unit }) : t('u155.adjustAny')}</span>
+                            </label>
+                          )}
+                          {c.on && (used < size || !now) && (
+                            <label className="inlinecheck small" style={{ display: 'flex', marginLeft: 24 }}>
+                              <input type="checkbox" checked={c.split !== false} onChange={(e) => setClose(o.id, { split: e.target.checked })} />
+                              <span>{now ? t('u155.split', { n: num(size - used, 2), unit }) : t('u155.splitAny')}</span>
+                            </label>
+                          )}
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        )
+      })}
+      <div className="hint">{t('u155.drumHint')}</div>
+    </div>
   )
 }
 
@@ -459,7 +581,9 @@ export function NotaAttachModal({ open, po, receive, onClose, onDone }) {
     <Modal open={open} wide title={t('u62.attachTitle', { no: po.po_number })} onClose={onClose}
       footer={<><Button onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" loading={busy} disabled={!pages.length && !existing} onClick={save}>{t('common.save')}</Button></>}>
       {fail && <Notice kind="err" style={{ marginBottom: 10 }}>{fail}</Notice>}
-      <div className="small" style={{ marginBottom: 10 }}>{t('u62.attachText', { date: receive?.delivered_on ? fmtDate(receive.delivered_on, lang) : '—', reason: receive?.reason || '—' })}</div>
+      <div className="small" style={{ marginBottom: 10 }}>{receive?.nota_later
+        ? t('u155.attachText', { date: receive?.delivered_on ? fmtDate(receive.delivered_on, lang) : '—' })
+        : t('u62.attachText', { date: receive?.delivered_on ? fmtDate(receive.delivered_on, lang) : '—', reason: receive?.reason || '—' })}</div>
       <div className="rcv-layout">
         <div className="rcv-photo">
           {existing ? (

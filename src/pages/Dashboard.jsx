@@ -36,6 +36,16 @@ export default function Dashboard() {
     return () => { live = false }
   }, [ownerAdmin])
 
+  // 155 (item 63): receives still waiting for the supplier's nota
+  const [waiting, setWaiting] = useState(null)
+  const seesPo = can('manage_inventory') || can('view_costs') || can('pay_supplier_bills')
+  useEffect(() => {
+    if (!seesPo) return undefined
+    let live = true
+    supabase.rpc('nota_waiting').then(({ data }) => { if (live) setWaiting(data || null) })
+    return () => { live = false }
+  }, [seesPo])
+
   useEffect(() => {
     let live = true
     supabase.rpc('dashboard_summary').then(({ data, error: err }) => { if (live) { setD(data); setError(err) } })
@@ -116,6 +126,16 @@ export default function Dashboard() {
               detail={t('dash.coresDetail', { take: d.cores_to_retrieve, send: d.cores_to_return })} />
             <Attn to="/inventory/returns" icon="undo" label={t('dash.returns')} count={Number(d.returns_open)} detail={t('dash.returnsDetail')} />
             <Attn to="/board" icon="wrench" label={t('dash.estimates')} count={Number(d.open_estimates)} detail={t('dash.estimatesDetail')} />
+            {waiting && (() => {
+              const list = waiting.list || []
+              const late = list.filter((x) => x.late).length
+              const first = list[0]
+              return (
+                <Attn to={first ? `/inventory/purchase-orders/${first.po_id}` : '/inventory/purchase-orders'} icon="receipt" label={t('u155.dash')} count={list.length}
+                  detail={first ? [t('u155.dashDetail', { po: first.po_number, days: first.days }), late ? t('u155.dashLate', { n: late }) : null].filter(Boolean).join(' · ') : ''}
+                  danger={late > 0} />
+              )
+            })()}
             {ownerAdmin && papers && (
               <Attn to="/customers/invoices?berkas=no" icon="receipt" label={t('u148.dash')} count={Number(papers.count)}
                 detail={papers.oldest ? t('u148.dashDetail', { date: fmtDate(papers.oldest, lang, timezone) }) : ''} />

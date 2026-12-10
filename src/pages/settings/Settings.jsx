@@ -25,7 +25,7 @@ const ALL_SECTIONS = ['shop', 'appearance', 'language', 'hours', 'numbering', 'f
 const TEXT = ['shop_name', 'legal_name', 'npwp', 'address', 'phone', 'email', 'bank_details', 'terms_id', 'terms_en', 'tax_name']
 const CHOICE = ['pkp_status', 'timezone', 'default_app_language', 'default_print_language', 'shop_supplies_type', 'shop_supplies_base', 'statement_drum_mode']
 const FLAG = ['shop_supplies_enabled', 'shop_supplies_taxable', 'new_items_taxable', 'auto_approve', 'auto_concern_services', 'auto_workflow']
-const DECIMAL = ['tax_rate', 'default_markup_pct']
+const DECIMAL = ['tax_rate', 'default_markup_pct', 'drum_tolerance_pct']
 const MONEY = ['shop_supplies_min', 'shop_supplies_max']
 const INT = ['default_payment_terms_days', 'due_soon_days', 'due_soon_km']
 
@@ -79,6 +79,9 @@ function fromForm(f, s, t) {
   else if (Number(s.shop_supplies_rate) !== ss) patch.shop_supplies_rate = ss
   const mk = parseDecimal(f.default_markup_pct)
   if (mk !== null && mk > 1000) errors.default_markup_pct = t('set138.markupRule')
+  // 155: a drum's difference beyond this is flagged (0 to 50 %)
+  const tol = parseDecimal(f.drum_tolerance_pct)
+  if (s.drum_tolerance_pct !== undefined && tol !== null && tol > 50) errors.drum_tolerance_pct = t('u155.errTolerance')
   const rate = parseDecimal(f.tax_rate)
   if (rate !== null && rate > 100) errors.tax_rate = t('settings.max100')
   if (f.shop_supplies_type === 'percent' && ss !== null && ss > 100) errors.shop_supplies_rate = t('settings.max100')
@@ -352,6 +355,12 @@ export default function Settings() {
                 </div>
               </div>
               <div className="hint">{t('u150.st.drumModeSettingHint')}</div>
+            </>}
+            {settings.drum_tolerance_pct !== undefined && <>
+              <div className="grid3" style={{ marginTop: 12 }}>
+                <Input label={t('u155.tolerance')} value={form.drum_tolerance_pct} onChange={set('drum_tolerance_pct')} disabled={dis} inputMode="decimal" prefix="±" suffix="%" error={errors.drum_tolerance_pct} />
+              </div>
+              <div className="hint">{t('u155.toleranceHint')}</div>
             </>}
             <div className="grid3" style={{ marginTop: 12 }}>
               <Input label={t('set138.markup')} value={form.default_markup_pct} onChange={set('default_markup_pct')} disabled={dis} inputMode="decimal" suffix="%" error={errors.default_markup_pct} />

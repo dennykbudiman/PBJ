@@ -161,7 +161,7 @@ export default function PtBillsTab() {
     for (const p of groups) {
       for (const s of p.sups) for (const l of s.lines) rows.push([p.payer, l.book || '', t('u151.csv.supplier'), s.name || '', l.delivered_at, [l.po_number, l.supplier_invoice_no].filter(Boolean).join(' · '), l.name, l.plate || '', l.company || '', Number(l.qty), Number(l.amount)])
       for (const s of p.drivers) for (const l of s.lines) rows.push([p.payer, l.book || '', t('u151.csv.talangan'), s.name || '', l.delivered_at, l.po_number, l.name, l.plate || '', l.company || '', Number(l.qty), Number(l.amount)])
-      for (const s of p.oil) for (const o of s.lines) rows.push([p.payer, o.book || '', t('u151.csv.drumOil'), payerBookLabel(s.payer, s.book), o.day, o.invoice_no, o.oil + (o.estimated ? ' *' : ''), o.plate || '', o.company || '', Number(o.litres), Number(o.amount)])
+      for (const s of p.oil) for (const o of s.lines) rows.push([p.payer, o.book || '', t('u151.csv.drumOil'), payerBookLabel(s.payer, s.book), o.day, o.short ? t('u155.shortLine') : o.invoice_no, o.oil + (o.estimated ? ' *' : ''), o.plate || '', o.company || '', Number(o.litres), Number(o.amount)])
       for (const x of p.supplies) rows.push([p.payer, x.book || '', t('u152.csv.supplies'), payerBookLabel(x.to_payer, x.to_book), x.month, '', t('u152.pt.head'), '', '', `${x.vehicles}/${x.total_vehicles}`, Number(x.share)])
     }
     const part = allShown ? '' : chosenLabels.length === 1 ? nameKey(chosenLabels[0]).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') : 'pilihan'
@@ -274,7 +274,7 @@ export default function PtBillsTab() {
                     {s.lines.map((o, i) => (
                       <tr key={i}>
                         <td className="nowrap">{fmtDate(o.day, lang)}</td>
-                        <td className="nowrap"><Link to={`/jobs/${o.ro_id}`}>{o.invoice_no}</Link></td>
+                        <td className="nowrap">{o.short ? <i>{t('u155.shortLine')}</i> : <Link to={`/jobs/${o.ro_id}`}>{o.invoice_no}</Link>}</td>
                         <td>{o.oil}</td>
                         <td className="wide-only small nowrap">{o.plate}{o.company && <div className="muted no-print">{o.company}</div>}</td>
                         <td className="num">{num(o.litres, 2)}</td>

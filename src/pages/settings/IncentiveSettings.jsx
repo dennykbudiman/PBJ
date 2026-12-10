@@ -46,6 +46,7 @@ export default function IncentiveSettings({ id }) {
       booking_min_hours: String(a.data.booking_min_hours), clean_amount: n0(a.data.clean_amount), clean_max_rate: String(a.data.clean_max_rate).replace('.', ','),
       spike_multiplier: String(a.data.spike_multiplier).replace('.', ','), price_watch_pct: String(a.data.price_watch_pct).replace('.', ','), paper_mode: a.data.paper_mode,
       required: b.data.required, read_on: b.data.read_on, model: b.data.model, monthly_cap_idr: n0(b.data.monthly_cap_idr), idr_per_usd: n0(b.data.idr_per_usd),
+      later_days: String(b.data.later_days ?? 7),
     })
   }
   useEffect(() => { load() }, []) // eslint-disable-line react-hooks/exhaustive-deps
@@ -69,6 +70,9 @@ export default function IncentiveSettings({ id }) {
     if (!(p.spike_multiplier >= 1 && p.spike_multiplier <= 20)) e.spike_multiplier = t('u62.set.errRange', { a: 1, b: 20 })
     if (!(p.price_watch_pct >= 0 && p.price_watch_pct <= 1000)) e.price_watch_pct = t('u62.set.errRange', { a: 0, b: 1000 })
     const q = { required: f.required, read_on: f.read_on, model: f.model, monthly_cap_idr: amt('monthly_cap_idr'), idr_per_usd: amt('idr_per_usd') }
+    // 155 (item 63): "Nota menyusul" counts as a mistake after this many days
+    const ld = Number(String(f.later_days || '').trim())
+    if (!Number.isInteger(ld) || ld < 1 || ld > 60) e.later_days = t('u155.errLaterDays'); else q.later_days = ld
     setErr(e)
     if (Object.keys(e).length) return
     setBusy(true)
@@ -124,6 +128,7 @@ export default function IncentiveSettings({ id }) {
             <Select label={t('u62.set.model')} value={f.model} onChange={set('model')} options={MODELS.map(([value, label]) => ({ value, label }))} />
             <Input label={t('u62.set.monthCap')} prefix="Rp" inputMode="numeric" value={f.monthly_cap_idr} onChange={set('monthly_cap_idr')} error={err.monthly_cap_idr} />
             <Input label={t('u62.set.rate')} prefix="Rp" inputMode="numeric" value={f.idr_per_usd} onChange={set('idr_per_usd')} error={err.idr_per_usd} />
+            <Input label={t('u155.laterDays')} inputMode="numeric" value={f.later_days || ''} onChange={set('later_days')} error={err.later_days} hint={t('u155.laterDaysHint')} />
           </div>
           <div className="hint">{t('u62.set.notaHint', { spent: rp(Math.round((spent || 0) * Number(n?.idr_per_usd || 16500))) })}</div>
 

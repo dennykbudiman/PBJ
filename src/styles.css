@@ -1143,3 +1143,19 @@ tr.totalrow td { border-top: 2px solid var(--line); }
   .nota-check .sup-card + .sup-card { break-before: auto; }
 }
 @media print { .inc-person .table tr.dim td { color: #444; } }
+
+/* ---------- 155 · items 63, 65, 66: nota menyusul, drums at receive, drum close, drum bill ---------- */
+.rcv-later { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; margin-bottom: 8px; cursor: pointer; }
+.rcv-later input { margin-top: 3px; }
+.rcv-drums { margin-top: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+.rcv-drum + .rcv-drum { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 8px; }
+.rcv-drumcount { width: 100px; }
+.rcv-olddrum { margin-top: 4px; }
+.berkas-proof { display: flex; gap: 12px; align-items: flex-start; flex-wrap: wrap; margin-bottom: 8px; }
+.drum-nodrum .trow { align-items: center; }
+.drum-sum { width: 100%; border-collapse: collapse; margin-top: 6px; }
+.drum-sum th, .drum-sum td { padding: 3px 6px; border-bottom: 1px solid #ddd; text-align: left; font-size: 11px; }
+.drum-sum td.num, .drum-sum th.num { text-align: right; }
+.drum-kv { display: grid; grid-template-columns: max-content 1fr; gap: 2px 14px; font-size: 11.5px; margin: 6px 0 10px; }
+.drum-kv span { color: #555; }
+tr.short-row td { font-style: italic; }

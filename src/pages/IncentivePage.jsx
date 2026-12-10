@@ -14,7 +14,7 @@ import { shopToday } from '../lib/customers'
 // Per person per month: the checked bookings (strike one out after a spot-check call), the documents with errors,
 // the amounts; Kunci bulan keeps a month's numbers. Price watch is information only.
 
-export const ERROR_CODES = ['no_km', 'no_mechanic', 'part_zero', 'typed_part', 'cost_zero', 'not_on_job', 'no_nota']
+export const ERROR_CODES = ['no_km', 'no_mechanic', 'part_zero', 'typed_part', 'cost_zero', 'not_on_job', 'no_nota', 'nota_late']
 const monthName = (m, lang) => new Date(`${String(m).slice(0, 7)}-01T00:00:00Z`).toLocaleDateString(lang === 'en' ? 'en-GB' : 'id-ID', { month: 'long', year: 'numeric', timeZone: 'UTC' })
 const pct = (v) => (v == null ? '—' : `${num(v, 1)}%`)
 
@@ -30,7 +30,7 @@ export function bookingWhy(b, t) {
 }
 export function errorText62(e, t) {
   const what = e.what ? ` "${e.what}"` : ''
-  return t(`u62.err.${e.code}`, { what })
+  return t(`u62.err.${e.code}`, { what, days: e.days })
 }
 export function docLabel(d, t) {
   if (d.kind === 'invoice') return d.invoice_no ? d.invoice_no : `#${jobNo(d.job_number)}`

@@ -97,7 +97,7 @@ export default function NotaCheck({ month, canCheck }) {
         <section className="card" style={{ marginBottom: 16 }}>
           <div className="sectionlabel" style={{ marginTop: 0 }}>{t('u62.chk.open')}</div>
           {missing.map((m) => (
-            <div key={m.receive_id} className="small">• <Link to={`/inventory/purchase-orders/${m.po_id}`}>PO {m.po_number}</Link> · {m.supplier} · {t('u62.chk.noPhoto', { date: fmtDate(m.delivered_on, lang), reason: m.reason || '—' })}</div>
+            <div key={m.receive_id} className="small">• <Link to={`/inventory/purchase-orders/${m.po_id}`}>PO {m.po_number}</Link> · {m.supplier} · {m.nota_later ? t('u155.chkWaiting', { date: fmtDate(m.delivered_on, lang) }) : t('u62.chk.noPhoto', { date: fmtDate(m.delivered_on, lang), reason: m.reason || '—' })}</div>
           ))}
           {open > 0 && <div className="small">• {t('u62.chk.notTicked', { n: open })}</div>}
         </section>

@@ -483,7 +483,11 @@ export default function PoPage({ id, data, reload, go, canEdit, canPay, showCost
         subletShop={subletShop} jobNoText={jobNoOf != null ? `#${jobNo(jobNoOf)}` : ''}
         onSaved={(row) => done(modal?.line ? t('inv.line.saved') : t('inv.line.added', { name: row.name }))} suppliesOk={!po.ro_id && !!po.paid_by_name && !!po.paid_by_book} suppliesNeedsBook={!po.ro_id && !!po.paid_by_name && !po.paid_by_book} />
       <ReceiveModal open={modal?.kind === 'receive'} onClose={close} po={po} supplier={sup} lines={modal?.lines || []}
-        onDone={(n, partial) => { if (partial) { close(); reload(); toast(partial, 'err') } else done(t('inv.receive.done', { n })) }} />
+        onDone={(n, partial, x) => {
+          if (partial) { close(); reload(); toast(partial, 'err'); return }
+          // 155: drums made from the oil, and "Nota menyusul" reminders
+          done([t('inv.receive.done', { n }), x?.drums ? t('u155.drumsMade', { n: x.drums }) : null, x?.later ? t('u155.laterDone', { n: x.later }) : null].filter(Boolean).join(' '))
+        }} />
       <PayModal open={modal?.kind === 'pay'} onClose={close} supplier={sup} items={(modal?.lines || []).map((l) => ({ line: l, po }))}
         onDone={(amount) => done(t('inv.pay.done', { amount: rp(amount), name: sup?.name || '' }))} />
       <PoReturnModal open={modal?.kind === 'return'} onClose={close} data={data} po={po} lines={lines} showCost={showCost}

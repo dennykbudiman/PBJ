@@ -256,7 +256,7 @@ function StatementDoc({ s, t, lang, shop, logoUrl, timezone, printedBy, n: no, o
               {b.drum.map((d, i) => (
                 <tr key={i}><td className="nowrap">{fmtDate(d.day, lang)}</td><td>{short(d.oil)}</td>
                   <td>{d.direction === 'owes' ? t('u150.st.toOwner', { who: payerBookLabel(d.drum_payer, d.drum_book) }) : t('u150.st.fromUser', { who: d.shop ? t('u151.st.shopUser') : payerBookLabel(d.payer, d.book) })}</td>
-                  <td className="nowrap">{[d.plate, d.invoice_no].filter(Boolean).join(' · ')}</td><td className="num">{num(d.litres, 2)}</td><td className="num">{rp(d.amount)}{d.estimated && ' *'}</td><td className="st-t"><Tick /></td></tr>
+                  <td className="nowrap">{d.short ? <i>{t('u155.shortLine')}</i> : [d.plate, d.invoice_no].filter(Boolean).join(' · ')}</td><td className="num">{num(d.litres, 2)}</td><td className="num">{rp(d.amount)}{d.estimated && ' *'}</td><td className="st-t"><Tick /></td></tr>
               ))}
             </tbody></table>
           )}
@@ -358,7 +358,7 @@ export default function PrintStatement() {
       for (const l of b.tal) rows.push([who, t('u151.csv.talangan'), l.talangan?.name || '', l.delivered_at, l.po_number, l.name, l.plate || '', n(l.qty), n(l.amount), null, null])
       for (const d of b.drum) rows.push([who, d.direction === 'owes' ? t('u151.csv.drumOil') : t('u151.csv.drumOilIn'),
         d.direction === 'owes' ? payerBookLabel(d.drum_payer, d.drum_book) : d.shop ? t('u151.st.shopUser') : payerBookLabel(d.payer, d.book),
-        d.day, d.invoice_no, short(d.oil) + (d.estimated ? ' *' : ''), d.plate || '', n(d.litres), n(d.amount), null, null])
+        d.day, d.short ? t('u155.shortLine') : d.invoice_no, short(d.oil) + (d.estimated ? ' *' : ''), d.plate || '', n(d.litres), n(d.amount), null, null])
       for (const x of b.sup) rows.push([who, x.direction === 'owes' ? t('u152.csv.supplies') : t('u152.csv.suppliesIn'),
         x.direction === 'owes' ? payerBookLabel(x.to_payer, x.to_book) : payerBookLabel(x.payer, x.book), x.month, '',
         t('u152.st.line', { month: monthName(x.month, lang) }) + (x.provisional ? ' *' : '') + (x.older ? ` (${t('u152.st.older')})` : ''), `${x.vehicles}/${x.total_vehicles}`, null, n(x.share), n(x.paid), n(x.open)])

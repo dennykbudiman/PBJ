@@ -31,12 +31,36 @@ export default function DrumsTab({ data, canEdit }) {
   const [stmt, setStmt] = useState(null)
   const [payFor, setPayFor] = useState(null) // { drum, debtor }
   const [priceAsk, setPriceAsk] = useState(null) // a new drum price that differs from the catalog (item 31)
+  // 155 (item 65): received bulk oil with no drum made from it, and "Tutup drum"
+  const [noDrum, setNoDrum] = useState([])
+  const [closing, setClosing] = useState(null) // { drum, oil }
   useEffect(() => {
     let live = true
     supabase.rpc('drum_report').then((r) => { if (live) setRep(r) })
     if (money) supabase.rpc('drum_statement').then((r) => { if (live) setStmt(r.data || null) })
+    if (canEdit || money) supabase.rpc('po_oil_no_drum').then(({ data: x }) => { if (live) setNoDrum(Array.isArray(x) ? x : []) })
     return () => { live = false }
   }, [version]) // eslint-disable-line react-hooks/exhaustive-deps
+  async function reopen(d) {
+    const ok = await confirm({ title: t('u155.reopenTitle'), text: t('u155.reopenText'), yes: t('u155.reopen') })
+    if (ok !== true) return
+    const { error } = await supabase.rpc('drum_reopen', { p_drum: d.id })
+    if (error) toast(errorText(error, t), 'err'); else { toast(t('u155.reopened')); reload() }
+  }
+  // without cost visibility: the drum is made on the server, at the PO line's price, owned by the PT paying the PO
+  async function drumFromLine(x) {
+    const ok = await confirm({ title: t('u155.makeDrum'), text: t('u155.fromLineText', { qty: num(x.qty, 2), unit: x.unit || 'L', oil: x.oil, po: x.po_number, owner: payerBookLabel(x.payer, x.book) }), yes: t('u155.makeDrum') })
+    if (ok !== true) return
+    const { error } = await supabase.rpc('drum_from_po_line', { p_line: x.line_id })
+    if (error) toast(errorText(error, t), 'err'); else { toast(t('u142.drumSaved')); reload() }
+  }
+  async function notDrum(x) {
+    const ok = await confirm({ title: t('u155.notDrumTitle'), text: t('u155.notDrumText', { name: x.name, po: x.po_number }), yes: t('u155.notDrum') })
+    if (ok !== true) return
+    const { error } = await supabase.rpc('po_line_no_drum', { p_line: x.line_id, p_on: true })
+    if (error) toast(errorText(error, t), 'err'); else { toast(t('u155.notDrumDone')); reload() }
+  }
+  const dayOf = (d) => (d ? String(d).slice(0, 10) : shopToday(shopTz))   // delivered_at is a date
   const debtorOf = (drumId, o) => (stmt?.drums || []).find((x) => x.id === drumId)?.debtors
     ?.find((x) => nameKey(x.payer) === nameKey(o.payer) && nameKey(x.book) === nameKey(o.book))
   async function unpay(p) {
@@ -67,6 +91,24 @@ export default function DrumsTab({ data, canEdit }) {
           {canEdit && <Button variant="primary" icon="plus" onClick={() => setModal({})}>{t('u142.drumAdd')}</Button>}
         </div>} />
       {rep?.error && <Notice kind="err">{errorText(rep.error, t)}</Notice>}
+      {noDrum.length > 0 && (
+        <section className="card drum-nodrum" style={{ marginBottom: 16, borderColor: 'var(--amber)' }}>
+          <h2 style={{ margin: '0 0 2px' }}>{t('u155.noDrumTitle')}</h2>
+          <div className="small muted" style={{ marginBottom: 8 }}>{t('u155.noDrumSub')}</div>
+          {noDrum.map((x) => (
+            <div key={x.line_id} className="row wrap" style={{ gap: 8, padding: '6px 0', borderTop: '1px solid var(--line)' }}>
+              <b>{x.oil}</b>
+              <Link className="small" to={`/inventory/purchase-orders/${x.po_id}`}>PO {x.po_number}</Link>
+              <span className="small muted">{x.supplier}</span>
+              <span className="small">{t('u155.noDrumRow', { qty: num(x.qty, 2), unit: x.unit || 'L', date: fmtDate(dayOf(x.delivered_at), lang), payer: x.payer ? payerBookLabel(x.payer, x.book) : t('u155.noPayer') })}</span>
+              <div className="spacer" />
+              {canEdit && x.cost_per_l == null && x.payer && <Button size="sm" variant="primary" onClick={() => drumFromLine(x)}>{t('u155.makeDrum')}</Button>}
+              {canEdit && x.cost_per_l != null && <Button size="sm" variant="primary" onClick={() => setModal({ prefill: { item: x.catalog_item_id, litres: num(x.qty, 2), cost: x.cost_per_l == null ? '' : num(x.cost_per_l), payer: x.payer || '', book: x.book || '', opened: dayOf(x.delivered_at), note: [`PO ${x.po_number}`, x.supplier, x.invoice_no ? `faktur ${x.invoice_no}` : null].filter(Boolean).join(' · '), po_item_id: x.line_id } })}>{t('u155.makeDrum')}</Button>}
+              {canEdit && <Button size="sm" onClick={() => notDrum(x)}>{t('u155.notDrum')}</Button>}
+            </div>
+          ))}
+        </section>
+      )}
       {!rep ? <div className="muted">{t('common.loading')}</div> : (rep.data || []).length === 0 ? (
         <div className="card"><Empty icon="layers" title={t('u142.drumsNone')}>{t('u142.drumsNoneText')}</Empty></div>
       ) : rep.data.map((oil) => (
@@ -82,21 +124,34 @@ export default function DrumsTab({ data, canEdit }) {
               <div key={key} className="drum" style={{ borderTop: i ? '1px solid var(--line)' : undefined, paddingTop: i ? 10 : 0, marginTop: i ? 10 : 0 }}>
                 <div className="row wrap" style={{ gap: 8 }}>
                   <b>{t('u142.drumN', { n: i + 1 })}</b>
-                  <span className="small">{t('u142.drumLine', { litres: num(d.litres, 2), unit: oil.unit || 'L', date: fmtDate(d.opened_on, lang), payer: payerBookLabel(d.paid_by, d.paid_by_book) })}</span>
+                  <span className="small">{t('u142.drumLine', { litres: num(d.litres, 2), unit: oil.unit || 'L', date: fmtDate(d.opened_on, lang), payer: payerBookLabel(d.paid_by, d.paid_by_book) })}
+                    {d.nominal_litres != null && Number(d.nominal_litres) !== Number(d.litres) && <span className="muted"> {t('u155.bought', { n: num(d.nominal_litres, 2), unit: oil.unit || 'L' })}</span>}</span>
+                  {d.po_id && <Link className="small" to={`/inventory/purchase-orders/${d.po_id}`}>{t('u155.fromPo', { no: d.po_number })}</Link>}
                   {d.cost_per_l > 0 && <span className="small muted">{t('u142.perL', { amount: rp(d.cost_per_l), unit: oil.unit || 'L' })}</span>}
                   {d.cost_estimated && <Badge color="amber">{t('u143.estimate')}</Badge>}
                   <div className="spacer" />
                   {/* 149: a drum marked empty shows what the app still counts in it as "tidak tercatat" */}
-                  {d.emptied_on && !neg
-                    ? <><Badge color="gray">{t('u149.emptied', { date: fmtDate(d.emptied_on, lang) })}</Badge>{Number(d.untracked) > 0 && <Badge color="amber">{t('u149.untracked', { n: num(d.untracked, 2), unit: oil.unit || 'L' })}</Badge>}</>
+                  {/* 155: a closed drum shows its difference (counted against its size) and the tolerance */}
+                  {d.emptied_on
+                    ? <><Badge color="gray">{t('u149.emptied', { date: fmtDate(d.emptied_on, lang) })}</Badge>{d.diff && Number(d.diff.diff) !== 0 && (
+                        <Badge color={d.diff.within ? 'gray' : 'amber'} title={t(d.diff.within ? 'u155.within' : 'u155.outside', { tol: num(d.diff.tolerance, 1) })}>
+                          {t('u155.diff', { sign: Number(d.diff.diff) > 0 ? '+' : '−', n: num(Math.abs(Number(d.diff.diff)), 2), unit: oil.unit || 'L', pct: num(Math.abs(Number(d.diff.pct)), 1) })}
+                          {!d.diff.within && ' ⚠'}</Badge>)}</>
                     : neg ? <Badge color="red">{t('u150.overFull', { n: num(-Number(d.left), 2), unit: oil.unit || 'L' })}</Badge>
                     : <Badge color={Number(d.left) === 0 ? 'gray' : 'green'}>{t('u142.drumLeft', { n: num(d.left, 2), unit: oil.unit || 'L' })}</Badge>}
                   <span className="small">{t('u142.drumUsed', { n: num(d.used, 2), unit: oil.unit || 'L' })}{Number(d.preapp) > 0 && <span className="muted"> {t('u149.ofWhichPre', { n: num(d.preapp, 2), unit: oil.unit || 'L' })}</span>}</span>
                   <button type="button" className="linkbtn small" onClick={() => setOpen((x) => ({ ...x, [key]: !x[key] }))}>{open[key] ? t('u142.hide') : t('u142.details')}</button>
+                  {canEdit && !d.emptied_on && <button type="button" className="linkbtn small" onClick={() => setClosing({ drum: d, oil })}>{t('u155.close')}</button>}
+                  {canEdit && d.emptied_on && <button type="button" className="linkbtn small" onClick={() => reopen(d)}>{t('u155.reopen')}</button>}
+                  {money && <Link className="linkbtn small" to={`/print/drums?drum=${d.id}`}><Icon name="print" size={13} /> {t('u155.print')}</Link>}
                   {canEdit && <button type="button" className="linkbtn small" onClick={() => setModal({ drum: d, item: oil.catalog_item_id })}>{t('common.edit')}</button>}
                   {canEdit && <button type="button" className="linkbtn small danger" onClick={() => remove(d, oil.name)}>{t('common.delete')}</button>}
                 </div>
                 {d.note && <div className="small muted">{d.note}</div>}
+                {d.emptied_on && d.diff && Number(d.diff.litres) > Number(d.used) && (
+                  <div className="small muted">{t(d.short_split ? 'u155.shortShared' : 'u155.shortKept', { n: num(Number(d.diff.litres) - Number(d.used), 2), unit: oil.unit || 'L' })}</div>
+                )}
+                {(d.close_note || d.closed_by) && <div className="small muted">{[d.closed_by ? t('u155.closedBy', { by: d.closed_by }) : null, d.close_note].filter(Boolean).join(' · ')}</div>}
                 {neg && <div className="small text-red">{t('u150.overFullHint')}</div>}
                 {(d.owed || []).length > 0 && (
                   <div className="small" style={{ marginTop: 4 }}>
@@ -104,7 +159,10 @@ export default function DrumsTab({ data, canEdit }) {
                       const x = debtorOf(d.id, o)
                       return (
                         <div key={(o.payer || '-shop') + '|' + (o.book || '')} className="row wrap" style={{ gap: '2px 8px' }}>
-                          <span>{t(o.amount == null ? 'u142.owedLineNoAmount' : 'u142.owedLine', { from: o.payer ? payerBookLabel(o.payer, o.book) : t('u142.theShop'), to: payerBookLabel(d.paid_by, d.paid_by_book), litres: num(o.litres, 2), unit: oil.unit || 'L', amount: rp(o.amount) })}</span>
+                          {/* 155: with its share of a closed drum's shortfall (from the drum statement, for people who see costs) */}
+                          <span>{t(o.amount == null ? 'u142.owedLineNoAmount' : 'u142.owedLine', { from: o.payer ? payerBookLabel(o.payer, o.book) : t('u142.theShop'), to: payerBookLabel(d.paid_by, d.paid_by_book),
+                            litres: num(Number(o.litres) + (Number(x?.short_litres) || 0), 2), unit: oil.unit || 'L', amount: rp(x && Number(x.short_litres) > 0 ? x.owed_all : o.amount) })}
+                            {Number(x?.short_litres) > 0 && <span className="muted"> ({t('u155.shortLine').toLowerCase()} {num(x.short_litres, 2)} {oil.unit || 'L'})</span>}</span>
                           {x && (Number(x.open) <= 0 && Number(x.owed_all) > 0 ? <Badge color="green">{t('u145.lunas')}</Badge>
                             : Number(x.paid) > 0 ? <span className="muted">{t('u145.paidOpen', { paid: rp(x.paid), open: rp(x.open) })}</span> : null)}
                           {x && ownerAdmin && Number(x.open) > 0 && <button type="button" className="linkbtn small" onClick={() => setPayFor({ drum: d, debtor: x, oil })}>{t('u145.markPaid')}</button>}
@@ -143,7 +201,13 @@ export default function DrumsTab({ data, canEdit }) {
       ))}
       <div className="hint">{t('u142.drumsHint')}</div>
       {confirmEl}
-      <DrumModal open={!!modal} onClose={() => setModal(null)} drum={modal?.drum} itemId={modal?.item} oils={oils} payers={payerNames} customers={data.customers}
+      {closing && <CloseDrumModal {...closing} others={(rep?.data || []).find((o) => o.catalog_item_id === closing.oil.catalog_item_id)?.drums?.filter((x) => x.id !== closing.drum.id && !x.emptied_on) || []}
+        onClose={() => setClosing(null)} onDone={(r) => {
+          const n = Number(r?.diff) || 0
+          toast(n ? `${t('u155.closed')} ${t('u155.diff', { sign: n > 0 ? '+' : '−', n: num(Math.abs(n), 2), unit: closing.oil.unit || 'L', pct: num(Math.abs(Number(r.pct) || 0), 1) })}` : t('u155.closed'))
+          setClosing(null); reload()
+        }} />}
+      <DrumModal open={!!modal} onClose={() => setModal(null)} drum={modal?.drum} itemId={modal?.item} prefill={modal?.prefill} oils={oils} payers={payerNames} customers={data.customers}
         onSaved={(row) => {
           setModal(null); reload(); toast(t('u142.drumSaved'))
           // a drum at a price other than the oil's catalog price: offer to change the catalog (item 31)
@@ -156,7 +220,7 @@ export default function DrumsTab({ data, canEdit }) {
   )
 }
 
-function DrumModal({ open, onClose, drum, itemId, oils, payers, customers, onSaved }) {
+function DrumModal({ open, onClose, drum, itemId, prefill, oils, payers, customers, onSaved }) {
   const { t } = useT()
   const { timezone } = useShop()
   const [f, setF] = useState({})
@@ -167,6 +231,7 @@ function DrumModal({ open, onClose, drum, itemId, oils, payers, customers, onSav
   useEffect(() => {
     if (!open) return
     setF(drum ? { item: itemId, litres: num(drum.litres, 2), cost: drum.cost_per_l ? num(drum.cost_per_l) : '', payer: drum.paid_by || '', book: drum.paid_by_book || '', estimated: !!drum.cost_estimated, opened: drum.opened_on, emptied: drum.emptied_on || '', note: drum.note || '' }
+      : prefill ? { estimated: false, emptied: '', ...prefill }   // 155: from "PO oli tanpa drum", linked to the PO line
       : { item: oils.find((o) => o.unit === 'L')?.id || '', litres: '209', cost: '', payer: '', book: '', estimated: false, opened: shopToday(timezone), emptied: '', note: '' })
     setErr({}); setFail(null)
   }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -187,7 +252,8 @@ function DrumModal({ open, onClose, drum, itemId, oils, payers, customers, onSav
     setErr(e)
     if (Object.keys(e).length) return
     running.current = true; setBusy(true); setFail(null)
-    const row = { catalog_item_id: f.item, litres, paid_by_name: f.payer.trim(), paid_by_book: f.book || null, opened_on: f.opened, emptied_on: f.emptied || null, note: f.note.trim() || null, ...(hideCost ? {} : { cost_per_l: cost, cost_estimated: !!f.estimated }) }
+    const row = { catalog_item_id: f.item, litres, paid_by_name: f.payer.trim(), paid_by_book: f.book || null, opened_on: f.opened, emptied_on: f.emptied || null, note: f.note.trim() || null, ...(hideCost ? {} : { cost_per_l: cost, cost_estimated: !!f.estimated }),
+      ...(!drum && prefill?.po_item_id ? { po_item_id: prefill.po_item_id } : {}) }
     // an edit sends only what changed, so a page left open doesn't put back what someone else changed since (151, review 132)
     let patch = row
     if (drum) {
@@ -333,6 +399,74 @@ function CatalogPriceModal({ item, price, onClose, onDone }) {
         ))}
       </>}
       <div className="hint">{t('u145.priceHint')}</div>
+    </Modal>
+  )
+}
+
+// "Tutup drum" (155, item 65): the day the drum ran out, with its size against what was counted on jobs. More than its
+// size stays on this drum (billed to the trucks that used it; optionally its size set to what it gave); less is shared
+// among the PTs that used it, by their share of its use, unless the tick is taken off. Oil after that day goes to the
+// next open drum of the oil.
+function CloseDrumModal({ drum, oil, others, onClose, onDone }) {
+  const { t, lang } = useT()
+  const { timezone } = useShop()
+  const today = shopToday(timezone)
+  const [day, setDay] = useState(today)
+  const [adjust, setAdjust] = useState(true)
+  const [split, setSplit] = useState(true)
+  const [note, setNote] = useState('')
+  const [err, setErr] = useState(null)
+  const [fail, setFail] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const running = useRef(false)
+  const unit = oil.unit || 'L'
+  const x = drum.diff || {}
+  const size = Number(x.litres ?? drum.litres) || 0
+  const bought = Number(x.nominal ?? size) || 0
+  const used = Number(x.used ?? drum.used) || 0
+  const diff = used - bought
+  const pct = bought > 0 ? Math.round((diff * 1000) / bought) / 10 : 0
+  const tol = Number(x.tolerance ?? 5)
+  const within = Math.abs(diff) <= (bought * tol) / 100
+  const now = day === today   // the count is as of today: closing earlier moves the oil after that day to the next drum
+  async function save() {
+    if (running.current) return
+    if (!day || day < drum.opened_on || day > today) return setErr(t('db:The day the drum ran out is between its opening day and today'))
+    setErr(null)
+    running.current = true; setBusy(true); setFail(null)
+    const { data: res, error } = await supabase.rpc('drum_close', { p_drum: drum.id, p_day: day, p_adjust: adjust, p_split: split, p_note: note.trim() || null })
+    running.current = false; setBusy(false)
+    if (error) return setFail(errorText(error, t))
+    onDone(res)
+  }
+  return (
+    <Modal open title={t('u155.closeTitle', { oil: oil.name })} onClose={onClose}
+      footer={<><Button onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" loading={busy} onClick={save}>{t('u155.close')}</Button></>}>
+      {fail && <Notice kind="err" style={{ marginBottom: 10 }}>{fail}</Notice>}
+      <div className="small" style={{ marginBottom: 8 }}>{t('u142.drumLine', { litres: num(size, 2), unit, date: fmtDate(drum.opened_on, lang), payer: payerBookLabel(drum.paid_by, drum.paid_by_book) })}</div>
+      <Input type="date" label={t('u155.closeDay')} value={day} min={drum.opened_on} max={today} onChange={(e) => setDay(e.target.value)} error={err} />
+      <div className="kvlist" style={{ margin: '8px 0' }}>
+        <div><span>{t('u155.closeCounted', { size: num(bought, 2), used: num(used, 2), unit })}</span></div>
+        {diff !== 0 && (
+          <div><span className={within ? '' : 'warn-text'}>{t('u155.closeDiff', { sign: diff > 0 ? '+' : '−', n: num(Math.abs(diff), 2), unit, pct: num(Math.abs(pct), 1),
+            tol: t(within ? 'u155.within' : 'u155.outside', { tol: num(tol, 1) }) })}</span></div>
+        )}
+      </div>
+      {!now && <div className="small muted" style={{ marginBottom: 6 }}>{t('u155.earlierDay')}</div>}
+      {(diff > 0 || !now) && <>
+        {now && <div className="small" style={{ marginBottom: 4 }}>{t('u155.closeOver')}</div>}
+        <label className="inlinecheck small" style={{ display: 'flex' }}><input type="checkbox" checked={adjust} onChange={(e) => setAdjust(e.target.checked)} />
+          <span>{now ? t('u155.adjust', { used: num(used, 2), size: num(bought, 2), unit }) : t('u155.adjustAny')}</span></label>
+      </>}
+      {(used < size || !now) && <>
+        {now && <div className="small" style={{ marginBottom: 4 }}>{t('u155.closeShort')}</div>}
+        <label className="inlinecheck small" style={{ display: 'flex' }}><input type="checkbox" checked={split} onChange={(e) => setSplit(e.target.checked)} />
+          <span>{now ? t('u155.split', { n: num(size - used, 2), unit }) : t('u155.splitAny')}</span></label>
+        {!split && <div className="small muted">{t('u155.splitOff')}</div>}
+      </>}
+      <Textarea label={t('u155.closeNote')} value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={300} placeholder={t('u155.closeNoteEx')} />
+      <div className="hint">{t('u155.closeHint')}</div>
+      {others.length === 0 && <Notice kind="warn" style={{ marginTop: 8 }}>{t('u155.noNext')}</Notice>}
     </Modal>
   )
 }

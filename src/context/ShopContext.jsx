@@ -7,7 +7,7 @@ import { setBranding, useBranding } from '../lib/branding'
 const ShopContext = createContext(null)
 
 // shop_settings columns everyone signed in may read (default_markup_pct is cost information: shop_markup())
-export const SHOP_COLS = 'id,shop_name,logo_path,legal_name,npwp,address,phone,email,bank_details,pkp_status,timezone,default_app_language,default_print_language,terms_id,terms_en,tax_name,tax_rate,new_items_taxable,shop_supplies_enabled,shop_supplies_type,shop_supplies_rate,shop_supplies_base,shop_supplies_min,shop_supplies_max,shop_supplies_taxable,default_payment_terms_days,due_soon_days,due_soon_km,updated_at,theme,opening_hours,auto_approve,staff_hours_limit,auto_concern_services,auto_workflow,statement_drum_mode'
+export const SHOP_COLS = 'id,shop_name,logo_path,legal_name,npwp,address,phone,email,bank_details,pkp_status,timezone,default_app_language,default_print_language,terms_id,terms_en,tax_name,tax_rate,new_items_taxable,shop_supplies_enabled,shop_supplies_type,shop_supplies_rate,shop_supplies_base,shop_supplies_min,shop_supplies_max,shop_supplies_taxable,default_payment_terms_days,due_soon_days,due_soon_km,updated_at,theme,opening_hours,auto_approve,staff_hours_limit,auto_concern_services,auto_workflow,statement_drum_mode,drum_tolerance_pct'
 
 // Shop-wide settings (single row). Loaded once a staff member or a customer's fleet manager is signed in;
 // everyone else just sees the defaults.
