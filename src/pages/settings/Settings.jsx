@@ -27,7 +27,7 @@ const CHOICE = ['pkp_status', 'timezone', 'default_app_language', 'default_print
 const FLAG = ['shop_supplies_enabled', 'shop_supplies_taxable', 'new_items_taxable', 'auto_approve', 'auto_concern_services', 'auto_workflow']
 const DECIMAL = ['tax_rate', 'default_markup_pct', 'drum_tolerance_pct']
 const MONEY = ['shop_supplies_min', 'shop_supplies_max']
-const INT = ['default_payment_terms_days', 'due_soon_days', 'due_soon_km']
+const INT = ['default_payment_terms_days', 'due_soon_days', 'due_soon_km', 'km_jump_per_day']
 
 const TIMEZONES = ['Asia/Jakarta', 'Asia/Makassar', 'Asia/Jayapura']
 
@@ -70,8 +70,10 @@ function fromForm(f, s, t) {
     else if ((s[k] == null ? null : Number(s[k])) !== v) patch[k] = v
   }
   for (const k of INT) {
+    if (s[k] === undefined) continue   // (a setting the database doesn't have yet)
     const v = readAmount(f[k])
     if (v === null || Number.isNaN(v)) errors[k] = t('settings.badNumber')
+    else if (k === 'km_jump_per_day' && (v < 100 || v > 20000)) errors[k] = t('u158.set.jumpRule')   // 158
     else if (Number(s[k]) !== v) patch[k] = v
   }
   const ss = f.shop_supplies_type === 'fixed' ? readAmount(f.shop_supplies_rate) : parseDecimal(f.shop_supplies_rate)
@@ -334,6 +336,12 @@ export default function Settings() {
               <Input label={t('settings.dueSoonKm')} value={form.due_soon_km} onChange={set('due_soon_km')} disabled={dis} inputMode="numeric" suffix="km" error={errors.due_soon_km} />
             </div>
             <div className="hint">{t('settings.defaultsHint')}</div>
+            {settings.km_jump_per_day !== undefined && <>
+              <div className="grid3" style={{ marginTop: 10 }}>
+                <Input label={t('u158.set.jump')} value={form.km_jump_per_day} onChange={set('km_jump_per_day')} disabled={dis} inputMode="numeric" suffix="km" error={errors.km_jump_per_day} />
+              </div>
+              <div className="hint">{t('u158.set.jumpHint')}</div>
+            </>}
             {/* Nov 4, Denny: work approved automatically for now; parts priced from cost with a default markup. */}
             <div className="sectionlabel">{t('set138.workParts')}</div>
             <Toggle checked={form.auto_approve} onChange={set('auto_approve')} disabled={dis} label={t('set138.autoApprove')} />

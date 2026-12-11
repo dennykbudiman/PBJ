@@ -7,6 +7,7 @@ import TransferForm from './TransferForm'
 import ScheduleSection from './ScheduleSection'
 import LastService from '../../components/LastService'
 import PreappOil from '../../components/PreappOil'
+import KmReadings from '../../components/KmReadings'
 import { JobsFor, VehicleInspections } from '../jobs/JobLists'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
@@ -115,6 +116,8 @@ export default function VehiclePanel({ vehicle, customers, openJob, canEdit, onE
             {vehicle.notes && <div className="hint" style={{ whiteSpace: 'pre-line', marginTop: 10 }}><b>{t('veh.notes')}:</b> {vehicle.notes}</div>}
 
             <ScheduleSection vehicle={vehicle} />
+            {/* 158: km the drivers sent with the truck's QR */}
+            {isStaff && <KmReadings vehicle={vehicle} onChanged={onChanged} />}
 
             <div className="row" style={{ marginTop: 14 }}>
               <div className="sectionlabel" style={{ margin: 0 }}>{t('veh.history')}</div>

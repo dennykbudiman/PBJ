@@ -47,6 +47,16 @@ export default function Dashboard() {
     return () => { live = false }
   }, [seesPo])
 
+  // 158: big km rises drivers confirmed, for the advisor to check
+  const [kmCheck, setKmCheck] = useState(null)
+  const books = can('edit_jobs')
+  useEffect(() => {
+    if (!books) return undefined
+    let live = true
+    supabase.rpc('km_to_check').then(({ data }) => { if (live) setKmCheck(data || null) })
+    return () => { live = false }
+  }, [books])
+
   useEffect(() => {
     let live = true
     supabase.rpc('dashboard_summary').then(({ data, error: err }) => { if (live) { setD(data); setError(err) } })
@@ -121,6 +131,9 @@ export default function Dashboard() {
           <div className="card attn">
             <Attn to="/customers/service-due" icon="clock" label={t('dash.service')} count={Number(d.service_overdue) + Number(d.service_due_soon)}
               detail={t('dash.serviceDetail', { over: d.service_overdue, soon: d.service_due_soon })} danger={Number(d.service_overdue) > 0} />
+            {kmCheck && (
+              <Attn to="/km-check" icon="truck" label={t('u158.dash')} count={Number(kmCheck.count)} detail={t('u158.dashDetail', { n: kmCheck.count })} />
+            )}
             <Attn to="/inventory/stock" icon="packages" label={t('dash.lowStock')} count={Number(d.low_stock)} detail={t('dash.lowStockDetail')} />
             {d.bills && (can('view_costs') || can('pay_supplier_bills')) && (
               <Attn to="/inventory/bills" icon="wallet" label={t('dash.bills')} count={Number(d.bills.owed) > 0 ? 1 : 0} value={rp(d.bills.owed)}

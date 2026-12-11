@@ -30,6 +30,9 @@ import PrintStatement from './pages/print/PrintStatement'
 import FleetDashboard from './pages/FleetDashboard'
 import IncentivePage from './pages/IncentivePage'
 import NotaPhone from './pages/NotaPhone'
+import KmPhone from './pages/KmPhone'
+import KmCheck from './pages/KmCheck'
+import PrintKmQr from './pages/print/PrintKmQr'
 
 // Old-style links (/vehicles/<id>, e.g. from notifications) open the vehicle under Customers.
 function VehiclesRedirect() {
@@ -41,6 +44,8 @@ export default function App() {
   const { session, loading, needsPasswordSetup, isStaff, isFleet, offHours, connError } = useAuth()
   // item 62: the phone page behind the nota QR needs no sign-in (the token in its address is the check)
   if (window.location.pathname.startsWith('/n/')) return <NotaPhone />
+  // 158: the page behind the QR in each truck's cab (the token in its address is the check)
+  if (window.location.pathname.startsWith('/k/')) return <KmPhone />
 
   if (loading) return <FullPageSpinner />
   if (!session) return <Login />
@@ -57,6 +62,7 @@ export default function App() {
       <Route path="print/drums" element={<PrintDrums />} />
       <Route path="print/talangan/*" element={<PrintTalangan />} />
       <Route path="print/rekap" element={<PrintRekap />} />
+      <Route path="print/km-qr" element={<PrintKmQr />} />
       <Route path="print/statement" element={<PrintStatement />} />
       <Route path="print/*" element={<PrintJob />} />
       <Route element={<Layout />}>
@@ -72,6 +78,7 @@ export default function App() {
         <Route path="reports/*" element={<ReportsArea />} />
         <Route path="search" element={<SearchPage />} />
         <Route path="insentif" element={<IncentivePage />} />
+        <Route path="km-check" element={<KmCheck />} />
         <Route path="settings" element={<Settings />} />
         <Route path="set-password" element={<Navigate to="/" replace />} />
         <Route path="*" element={<NotFound />} />

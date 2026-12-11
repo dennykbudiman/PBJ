@@ -61,7 +61,11 @@ export default function BringInPanel() {
   return (
     <section className="bringin" aria-labelledby="bringin-h">
       <h2 className="dash-h" id="bringin-h">{t('u156.title')}{total ? <span className="muted small"> · {num(total)}</span> : null}</h2>
-      <div className="small muted" style={{ marginBottom: 8 }}>{t('u156.sub')}</div>
+      <div className="row wrap" style={{ gap: 8, marginBottom: 8, alignItems: 'baseline' }}>
+        <div className="small muted" style={{ flex: '1 1 320px' }}>{t('u156.sub')}</div>
+        {/* 158: the QR stickers for the trucks' cabs */}
+        <Link className="small" to="/print/km-qr">{t('u158.panel.printQr')}</Link>
+      </div>
       <SubTabs tabs={LISTS.map((x) => ({ value: x, label: t(`u156.tab.${x}`, { n: num(counts[x] || 0) }) }))} active={active}
         onChange={(x) => { setTab(x); setAll(false) }} />
       {groups.length === 0 ? (
@@ -99,6 +103,8 @@ export default function BringInPanel() {
                       <div className="small muted">
                         {[
                           r.last_day ? t('u156.lastJob', { date: fmtDate(r.last_day, lang), n: num(r.days_since) }) : t('u156.neverJob'),
+                          r.why === 'km' && r.km_since != null ? t('u158.panel.byKm', { km: num(r.km_since) }) : null,
+                          r.reading ? t('u158.panel.reading', { km: km(r.reading.km), when: fmtDate(r.reading.at, lang, timezone) }) + (r.reading.to_check ? ` (${t('u158.panel.toCheck')})` : '') : null,
                           r.schedule ? `${t('u156.byPlan', { name: r.schedule.name })} (${t('u156.duePoint', { what: [r.schedule.due_km != null ? km(r.schedule.due_km) : null, r.schedule.due_date ? fmtDate(r.schedule.due_date, lang) : null].filter(Boolean).join(' / ') })})` : null,
                           r.driver ? t('u156.driver', { name: r.driver }) : null,
                         ].filter(Boolean).join(' · ')}

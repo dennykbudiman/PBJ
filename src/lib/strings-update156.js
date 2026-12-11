@@ -2,7 +2,7 @@
 // Supabase refuses a password that is known from data leaks.
 export const u156En = {
   'u156.title': 'Trucks to bring in',
-  'u156.sub': 'Call the CM and book these trucks in. By the last job: due soon from 7 weeks, overdue from 2 months; a truck with a service schedule goes by the schedule.',
+  'u156.sub': 'Call the CM and book these trucks in. Since the last service: due soon from 9.000 km or 7 weeks, overdue from 10.000 km or 2 months; a truck with a service schedule goes by the schedule.',
   'u156.tab.overdue': 'Overdue ({n})',
   'u156.tab.due_soon': 'Due soon ({n})',
   'u156.tab.never': 'Never serviced ({n})',
@@ -31,7 +31,7 @@ export const u156En = {
 
 export const u156Id = {
   'u156.title': 'Truk perlu dipanggil',
-  'u156.sub': 'Hubungi CM dan booking truk-truk ini. Menurut pekerjaan terakhir: segera mulai 7 minggu, terlambat mulai 2 bulan; truk yang punya jadwal servis mengikuti jadwalnya.',
+  'u156.sub': 'Hubungi CM dan booking truk-truk ini. Sejak servis terakhir: segera mulai 9.000 km atau 7 minggu, terlambat mulai 10.000 km atau 2 bulan; truk yang punya jadwal servis mengikuti jadwalnya.',
   'u156.tab.overdue': 'Terlambat ({n})',
   'u156.tab.due_soon': 'Segera ({n})',
   'u156.tab.never': 'Belum pernah servis ({n})',
