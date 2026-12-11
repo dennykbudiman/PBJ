@@ -13,6 +13,7 @@ import { dayLabel } from '../lib/calendar'
 import { useOwnerAdmin } from '../components/Paperwork'
 import StatementMenu from '../components/StatementMenu'
 import IncentiveCard from '../components/IncentiveCard'
+import BringInPanel from '../components/BringInPanel'
 
 // Chart colours: categorical slots 1 and 2 (checked for colour-blind separation and contrast on white).
 const C_INVOICED = '#2a78d6'
@@ -83,6 +84,9 @@ export default function Dashboard() {
             <Tile to="/board" icon="packages" label={t('dash.waitingParts')} value={num(d.waiting_parts)} note={t('dash.waitingPartsNote')} warn={Number(d.waiting_parts) > 0} />
             <Tile to="/board" icon="check" label={t('dash.readyInv')} value={num(inShop.completed || 0)} note={t('dash.readyNote')} />
           </div>
+
+          {/* 156: trucks to call in (the people who book: Owner, Admin, Service advisor) */}
+          {can('edit_jobs') && <BringInPanel />}
 
           {m && (
             <>

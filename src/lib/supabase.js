@@ -108,6 +108,10 @@ export function errorText(error, t) {
   if (error.code === '23505') return t ? t('err.duplicate') : 'That value is already in use.'
   if (error.code === '23503' && /update or delete/i.test(msg)) return t ? t('err.inUse') : 'This is still used elsewhere, so it can\'t be removed.'
   if (/Failed to fetch|NetworkError/i.test(msg)) return t ? t('err.network') : 'Cannot reach the server. Check your connection.'
+  // 156: Supabase Auth refusing a password known from data leaks (leaked password protection)
+  if (error.code === 'weak_password' && /pwned/i.test(JSON.stringify(error.reasons || error.weak_password?.reasons || '') + msg)) {
+    return t ? t('u156.weakPassword') : msg
+  }
   // Database rules are written in English; known ones have an Indonesian wording (key "db:<message>").
   if (t) {
     const exact = t(`db:${msg}`)

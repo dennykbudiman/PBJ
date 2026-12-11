@@ -747,6 +747,15 @@ span.seg-btn { cursor: default; }
 
 /* ---------- Stage 9a: dashboard and reports ---------- */
 .dash-h { font-size: 12px; font-weight: 800; color: var(--faint); text-transform: uppercase; letter-spacing: .05em; margin: 18px 0 8px; }
+.bringin .subtabs { margin-bottom: 8px; }
+.bringin-group { padding: 0; margin-bottom: 10px; }
+.bringin-head { gap: 8px; align-items: baseline; padding: 10px 14px; border-bottom: 1px solid var(--line-soft); }
+.bringin-people a { white-space: nowrap; }
+.bringin-row { display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-bottom: 1px solid var(--line-soft); }
+.bringin-row:last-child { border-bottom: 0; }
+.bringin-truck { flex: 1; min-width: 0; }
+.bringin-act { flex: none; text-align: right; }
+@media (max-width: 640px) { .bringin-head, .bringin-row { padding-left: 10px; padding-right: 10px; } .bringin-people { width: 100%; } }
 .dashgrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .dashtile { display: block; color: var(--ink); padding: 14px 16px; border-left: 4px solid transparent; transition: box-shadow .12s; min-width: 0; }
 .dashtile:hover { color: var(--ink); box-shadow: 0 2px 10px rgba(20,24,28,.08); }
