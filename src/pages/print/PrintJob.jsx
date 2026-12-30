@@ -328,12 +328,19 @@ export default function PrintJob() {
 
   const termsBlock = terms && <section className="doc-terms pre">{terms}</section>
 
+  // 160 (Denny, 16 Dec): the PT's cashier and ledger (buku besar) sign too, under the PT · book that pays
+  const ptBook = groupCo ? payerBookLabel(payerName, bookName) : (bill.display_name || bill.legal_name || '')
+  const ptSigns = (cols) => [['u160.sign.cashier', cols[0]], ['u160.sign.ledger', cols[1]]].map(([k, col]) => (
+    <div key={k} style={{ gridColumn: col }}><div className="sign-line" />{t(k)}<div className="small muted sign-name">{ptBook}</div></div>
+  ))
   const signs = doc === 'invoice' ? (
     // Invoice (Nov 4, Denny): service advisor, mechanic, driver and management sign; names printed where known.
-    <section className="doc-sign four">
+    // 160 (Denny, 16 Dec, "2 rows of 3"): row 1 service advisor · mechanic · driver, row 2 management · Kasir · Buku besar.
+    <section className="doc-sign rows3">
       {[['pr.sign.advisor', advisor], ['pr.sign.mechanic', mechanics], ['pr.sign.driver', ro.driver_name || veh.driver_name || job.vehicle?.driver_name], ['pr.sign.boss', '']].map(([k, name]) => (
         <div key={k}><div className="sign-line" />{t(k)}<div className="small muted sign-name">{name || ''}</div></div>
       ))}
+      {ptSigns(['2', '3'])}
     </section>
   ) : (
     <section className="doc-sign">
@@ -409,10 +416,12 @@ export default function PrintJob() {
         {drum}
         <div className="sheet-fill" />
         {/* item 45 (Nov 12): the mechanic signs the oil sheet too */}
-        <section className="doc-sign three">
+        {/* 160: and the PT's cashier and ledger in a second row, in the same places as on the invoice */}
+        <section className="doc-sign rows3">
           {[['pr.sign.advisor', advisor], ['pr.sign.mechanic', mechanics], ['pr.sign.driver', ro.driver_name || veh.driver_name || job.vehicle?.driver_name]].map(([k, name]) => (
             <div key={k}><div className="sign-line" />{t(k)}<div className="small muted sign-name">{name || ''}</div></div>
           ))}
+          {ptSigns(['2', '3'])}
         </section>
         <footer className="doc-pagefoot">
           <span className="doc-foot" />

@@ -85,7 +85,7 @@ export default function CustomersArea() {
         <CustomersTab data={data} id={id} canEdit={canEdit} reload={reload} go={go}
           onNew={() => setCustForm(null)} onEdit={(c) => setCustForm(c)} onAddVehicle={(customerId) => setVehForm({ customerId })} />
       ) : (
-        <VehiclesTab data={data} id={id} canEdit={canEdit} reload={reload} go={go}
+        <VehiclesTab data={data} id={id} canEdit={canEdit} canQr={can('edit_jobs')} reload={reload} go={go}
           onNew={() => setVehForm({})} onEdit={(v) => setVehForm({ vehicle: v })} />
       )}
 
@@ -218,10 +218,20 @@ function CustomersTab({ data, id, canEdit, reload, go, onNew, onEdit, onAddVehic
 }
 
 const PAGE = 200
+// 159: a truck that can have a km QR (as km_qr_vehicle_ok in the database: active, not one of the two temporary plates)
+const QR_SKIP = ['DA0001', 'DA9999SP']
+export const canHaveQr = (v) => v.status === 'active' && !QR_SKIP.includes(String(v.plate || '').replace(/\s/g, '').toUpperCase())
+const PICK_KEY = 'axle.kmQrPick'
+const readPick = () => { try { return new Set(JSON.parse(sessionStorage.getItem(PICK_KEY) || '[]')) } catch { return new Set() } }
 
-function VehiclesTab({ data, id, canEdit, reload, go, onNew, onEdit }) {
+function VehiclesTab({ data, id, canEdit, canQr, reload, go, onNew, onEdit }) {
   const { t } = useT()
+  const navigate = useNavigate()
   const [q, setQ] = useState('')
+  // 159: trucks ticked for QR printing (kept while filters change, so trucks of several companies can be picked, and
+  // for this browser session, so coming back from the print page keeps them)
+  const [pick, setPick] = useState(readPick)
+  useEffect(() => { try { sessionStorage.setItem(PICK_KEY, JSON.stringify([...pick])) } catch { /* private window */ } }, [pick])
   const [company, setCompany] = useState('all')
   const [status, setStatus] = useState('current')
   const [limit, setLimit] = useState(PAGE)
@@ -244,6 +254,15 @@ function VehiclesTab({ data, id, canEdit, reload, go, onNew, onEdit }) {
   useEffect(() => setLimit(PAGE), [q, company, status])
 
   const selected = id ? data.vehicles.find((v) => v.id === id) : null
+  const pickable = rows.slice(0, limit).filter(canHaveQr) // the rows on screen
+  const allPicked = pickable.length > 0 && pickable.every((v) => pick.has(v.id))
+  const somePicked = !allPicked && pickable.some((v) => pick.has(v.id))
+  // only trucks that can still have a QR count (one made inactive since it was ticked doesn't)
+  const pickedIds = data.vehicles.filter((v) => pick.has(v.id) && canHaveQr(v)).map((v) => v.id)
+  const toggle = (vid, on) => setPick((s) => { const x = new Set(s); if (on) x.add(vid); else x.delete(vid); return x })
+  const toggleAll = (on) => setPick((s) => { const x = new Set(s); pickable.forEach((v) => (on ? x.add(v.id) : x.delete(v.id))); return x })
+  // the print page lists them in its own order (company, plate)
+  const printPicked = () => { if (pickedIds.length) navigate(`/print/km-qr?vehicles=${pickedIds.join(',')}`) }
   const companyName = (cid) => data.customerById[cid]?.display_name || '—'
 
   return (
@@ -271,6 +290,13 @@ function VehiclesTab({ data, id, canEdit, reload, go, onNew, onEdit }) {
             <option value="all">{t('veh.statusAll')}</option>
           </select>
         </div>
+        {canQr && pickedIds.length > 0 && (
+          <div className="kmqr-pickbar">
+            <b>{t('u159.pick.count', { n: pickedIds.length })}</b>
+            <Button size="sm" variant="primary" icon="print" onClick={printPicked}>{t('u159.pick.print')}</Button>
+            <Button size="sm" onClick={() => setPick(new Set())}>{t('u159.pick.clear')}</Button>
+          </div>
+        )}
 
         {data.customers.length === 0 ? (
           <div className="card"><Empty icon="car" title={t('veh.needCompanyTitle')} action={<Button onClick={() => go('/customers')}>{t('veh.goCustomers')}</Button>}>{t('veh.needCompanyText')}</Empty></div>
@@ -283,13 +309,27 @@ function VehiclesTab({ data, id, canEdit, reload, go, onNew, onEdit }) {
             <div className="table">
               <table>
                 <thead>
-                  <tr><th>{t('veh.plate')}</th><th>{t('veh.vehicle')}</th><th>{t('veh.company')}</th><th className="wide-only">{t('drv.driver')}</th><th className="num wide-only">{t('veh.odometer')}</th><th>{t('veh.status')}</th></tr>
+                  <tr>{canQr && (
+                    <th className="kmqr-pickcol">
+                      <input type="checkbox" checked={allPicked} disabled={!pickable.length} onChange={(e) => toggleAll(e.target.checked)}
+                        ref={(el) => { if (el) el.indeterminate = somePicked }}
+                        title={t('u159.pick.all')} aria-label={t('u159.pick.all')} />
+                    </th>
+                  )}<th>{t('veh.plate')}</th><th>{t('veh.vehicle')}</th><th>{t('veh.company')}</th><th className="wide-only">{t('drv.driver')}</th><th className="num wide-only">{t('veh.odometer')}</th><th>{t('veh.status')}</th></tr>
                 </thead>
                 <tbody>
                   {rows.slice(0, limit).map((v) => {
                     const job = data.openJobByVehicle[v.id]
                     return (
                       <tr key={v.id} className={`click ${v.id === id ? 'selected' : ''}`} onClick={() => go(`/customers/vehicles/${v.id}`)}>
+                        {canQr && (
+                          <td className="kmqr-pickcol" onClick={(e) => e.stopPropagation()}>
+                            {canHaveQr(v) ? (
+                              <input type="checkbox" checked={pick.has(v.id)} onChange={(e) => toggle(v.id, e.target.checked)}
+                                aria-label={`${t('u159.pick.col')}: ${v.plate}`} />
+                            ) : <span className="muted" title={t('u159.pick.no')} aria-label={t('u159.pick.no')}>–</span>}
+                          </td>
+                        )}
                         <td><b style={{ whiteSpace: 'nowrap' }}>{v.plate}</b></td>
                         <td>{vehicleName(v) || <span className="muted">—</span>}</td>
                         <td>{companyName(v.customer_id)}</td>

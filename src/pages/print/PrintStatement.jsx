@@ -196,9 +196,11 @@ function StatementDoc({ s, t, lang, shop, logoUrl, timezone, printedBy, n: no, o
         </div>
         {s.old_oil && <div className="small muted" style={{ marginTop: 6 }}>{t('u150.st.oldOil')}</div>}
         {b.estimated && <div className="small muted">{t('u151.estimatedNote')}</div>}
-        <section className="doc-sign">
+        {/* 160 (Denny, 16 Dec): the PT's cashier and its ledger (buku besar) sign; "checked by the PT cashier" is the Kasir */}
+        <section className="doc-sign st-three">
           <div><div>{t('u150.st.preparedBy')}</div><div className="sign-line" /><div className="sign-name">{printedBy || ''}</div></div>
-          <div><div>{t('u150.st.checkedBy')}</div><div className="sign-line" /><div className="sign-name" /></div>
+          <div><div>{t('u160.sign.cashier')}</div><div className="sign-line" /><div className="sign-name small muted">{who}</div></div>
+          <div><div>{t('u160.sign.ledger')}</div><div className="sign-line" /><div className="sign-name small muted">{who}</div></div>
         </section>
         <div className="small muted st-foot">{t('u150.st.foot')}</div>
       </div>
