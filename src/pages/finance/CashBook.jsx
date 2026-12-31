@@ -142,7 +142,7 @@ export default function CashBook() {
         </table>
       </div>
 
-      {!notYet && <BankCheck key={`${shown}-${d.check?.at || ''}`} d={d} label={label} onSaved={reload} />}
+      {!notYet && <BankCheck d={d} label={label} onSaved={reload} />}
       <div className="hint no-print">{t('k162.hint')}</div>
       <div className="print-only"><PrintedBy lang={lang} timezone={timezone} /></div>
 
@@ -411,45 +411,144 @@ function historyText(h, t, lang) {
   return parts.length ? parts.join(' · ') : t('k162.h.change')
 }
 
-// "Cocokkan dengan bank": the balance on the bank's statement at the end of the month (or today), next to the book's
+// "Cocokkan dengan bank": the balance on the bank's statement at the end of the month (or today), next to the book's.
+// Every saved check stays in the list under it, for all months, newest first (update 163).
+const FEW = 8
 function BankCheck({ d, label, onSaved }) {
   const { t, lang } = useT()
   const { timezone } = useShop()
   const toast = useToast()
-  const [text, setText] = useState(d.check ? num(d.check.statement) : '')
+  const [text, setText] = useState('')
+  const [note, setNote] = useState('')
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
+  const [list, setList] = useState(null)
+  const [listError, setListError] = useState(null)
+  const [all, setAll] = useState(false)
+  const [open, setOpen] = useState(null)
+  const id = useRef(newId()) // kept for a second try with the same figures, so a check isn't written down twice
+  // read again whenever the book is: a line that was added or changed can close (or open) a difference
+  useEffect(() => {
+    let live = true
+    supabase.rpc('cash_check_list').then(({ data, error: err }) => { if (live) { setListError(err || null); if (!err) setList(data || []) } })
+    return () => { live = false }
+  }, [d])
+  // another month: what was typed for the one before is about that month
+  useEffect(() => { setText(''); setNote(''); setError(null); id.current = newId() }, [d.month])
   const v = readBalance(text)
   const typed = v != null && !Number.isNaN(v)
-  const saved = d.check && typed && Number(d.check.statement) === v
-  // a saved check is about the day it was done; a figure just typed is about today (or the end of a past month)
-  const book = Number(saved ? d.check.book : d.closing)
-  const diff = typed ? book - v : null
-  const last = new Date(Date.UTC(+d.month.slice(0, 4), +d.month.slice(5, 7), 0)).toISOString().slice(0, 10)
-  const until = d.today < last ? d.today : last
-  const again = saved && d.check.as_of < until // the same figure can be saved again for a later day
-  async function save(e, value = v) {
-    e?.preventDefault()
-    if (value !== null && !typed) { setError(t('k162.badStatement')); return }
+  const change = (fn, value) => { setError(null); id.current = newId(); fn(value) }
+  async function save(e) {
+    e.preventDefault()
+    if (!typed) { setError(t('k162.badStatement')); return }
     setBusy(true); setError(null)
-    const { error: err } = await supabase.rpc('cash_check_save', { p_month: d.month, p_statement: value, p_note: null })
+    const { error: err } = await supabase.rpc('cash_check_save', { p_month: d.month, p_statement: v, p_note: note, p_id: id.current })
     setBusy(false)
     if (err) { setError(errorText(err, t)); return }
-    toast(t(value === null ? 'k162.checkCleared' : 'k162.checkSaved')); onSaved()
+    id.current = newId(); setText(''); setNote('')
+    toast(t('k162.checkSaved')); onSaved()
   }
+  const k = d.check
+  const shown = open && (list || []).find((x) => x.id === open)
   return (
-    <Card title={t('k162.checkTitle')} style={{ marginTop: 14 }} className={`cash-check ${d.check ? '' : 'no-print'}`}>
-      <form onSubmit={save} className="row wrap no-print" style={{ gap: 10, alignItems: 'flex-end' }} noValidate>
-        <Input label={t('k162.statement')} value={text} inputMode="numeric" autoComplete="off" onChange={(e) => { setError(null); setText(e.target.value) }} hint={t('k162.statementHint', { month: label })} />
-        {(!saved || again) && <Button type="submit" className="no-print" loading={busy} disabled={!text.trim()}>{t('k162.saveCheck')}</Button>}
-        {d.check && <button type="button" className="linkbtn small no-print" disabled={busy} onClick={() => save(null, null)}>{t('common.clear')}</button>}
+    <Card title={t('k162.checkTitle')} style={{ marginTop: 14 }} className={`cash-check ${k ? '' : 'no-print'}`}>
+      <form onSubmit={save} className="row wrap no-print" style={{ gap: 10, alignItems: 'flex-start' }} noValidate>
+        <Input label={t('k162.statement')} value={text} inputMode="numeric" autoComplete="off" onChange={(e) => change(setText, e.target.value)} hint={t('k162.statementHint', { month: label })} />
+        <Input label={t('k163.note')} value={note} maxLength={300} autoComplete="off" placeholder={t('k163.notePh')} onChange={(e) => change(setNote, e.target.value)} />
+        <Button type="submit" className="cash-check-save" loading={busy} disabled={!text.trim()}>{t('k162.saveCheck')}</Button>
       </form>
       {error && <Notice kind="err" style={{ marginTop: 10 }}>{error}</Notice>}
-      {typed && <div className="no-print"><CheckResult diff={diff} book={book} /></div>}
-      {/* on paper: the check that was saved, not a figure that is only being typed */}
-      {d.check && <div className="print-only"><CheckResult diff={Number(d.check.diff)} book={Number(d.check.book)} /></div>}
-      {d.check && <div className="small muted" style={{ marginTop: 8 }}>{t('k162.checkedBy', { who: d.check.by || '—', when: fmtDateTime(d.check.at, lang, timezone), date: fmtDate(d.check.as_of, lang), amount: rp(d.check.statement) })}</div>}
+      {typed && <div className="no-print"><CheckResult diff={Number(d.closing) - v} book={Number(d.closing)} /></div>}
+      {/* on paper: the month's latest check, not a figure that is only being typed */}
+      {k && (
+        <div className="print-only">
+          <CheckResult diff={Number(k.diff)} book={Number(k.book)} />
+          <div className="small muted" style={{ marginTop: 8 }}>{[t('k162.checkedBy', { who: k.by || '—', when: fmtDateTime(k.at, lang, timezone), date: fmtDate(k.as_of, lang), amount: rp(k.statement) }), k.note].filter(Boolean).join(' ')}</div>
+        </div>
+      )}
+
+      <div className="no-print">
+        <h3 className="cash-checks-title">{t('k163.title')}</h3>
+        {listError && <Notice kind="err">{errorText(listError, t)}</Notice>}
+        {list && list.length === 0 && <div className="small muted">{t('k163.none')}</div>}
+        {list && list.length > 0 && (
+          <div className="table cash-checks">
+            <table>
+              <thead><tr><th>{t('k163.when')}</th><th>{t('k163.asOf')}</th><th className="num">{t('k163.book')}</th><th className="num">{t('k163.bank')}</th><th>{t('k163.result')}</th></tr></thead>
+              <tbody>
+                {(all ? list : list.slice(0, FEW)).map((x) => (
+                  <tr key={x.id} className={`clickrow ${x.void_at ? 'cash-void' : ''}`} onClick={() => setOpen(x.id)}>
+                    <td className="c-when"><button type="button" className="linkbtn" onClick={(e) => { e.stopPropagation(); setOpen(x.id) }}>{fmtDateTime(x.at, lang, timezone)}</button><div className="small muted">{x.by || t('k162.system')}</div></td>
+                    <td className="c-asof nowrap" data-label={t('k163.asOf')}>{fmtDate(x.as_of, lang)}</td>
+                    <td className="num c-book" data-label={t('k163.book')}><span className="cash-amt">{rp(x.book)}</span></td>
+                    <td className="num c-bank" data-label={t('k163.bank')}><span className="cash-amt">{rp(x.statement)}</span></td>
+                    <td className="c-result">
+                      {x.void_at ? <Badge color="red">{t('k162.voided')}</Badge> : <DiffBadge diff={x.book - x.statement} />}
+                      {changedSince(x) && <div className="small cash-since">{sinceText(x, t)}</div>}
+                      {x.note && <div className="small muted cash-check-note">{x.note}</div>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {list && list.length > FEW && <button type="button" className="linkbtn small" style={{ marginTop: 8 }} onClick={() => setAll(!all)}>{all ? t('k163.fewer') : t('k163.all', { n: list.length })}</button>}
+      </div>
+      {shown && <CheckModal key={shown.id} x={shown} onClose={() => setOpen(null)} onSaved={() => { setOpen(null); onSaved() }} />}
     </Card>
+  )
+}
+
+const DiffBadge = ({ diff }) => {
+  const { t } = useT()
+  return diff === 0 ? <Badge color="green">{t('k163.match')}</Badge> : <Badge color="amber">{t('k163.diff', { amount: rp(Math.abs(diff)) })}</Badge>
+}
+// The book for that day isn't what it was when it was checked: a line was written, changed or cancelled since
+const changedSince = (x) => !x.void_at && x.book_now != null && Number(x.book_now) !== Number(x.book)
+const sinceText = (x, t) => {
+  const diff = x.book_now - x.statement
+  return diff === 0 ? t('k163.nowMatch', { book: rp(x.book_now) }) : t('k163.nowDiff', { book: rp(x.book_now), amount: rp(Math.abs(diff)) })
+}
+
+// One check in full, and cancelling it (it stays in the list, crossed out)
+function CheckModal({ x, onClose, onSaved }) {
+  const { t, lang } = useT()
+  const { timezone } = useShop()
+  const toast = useToast()
+  const [ask, setAsk] = useState(false)
+  const [reason, setReason] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(null)
+  async function run(fn, args, done) {
+    setBusy(true); setError(null)
+    const { error: err } = await supabase.rpc(fn, args)
+    setBusy(false)
+    if (err) setError(errorText(err, t)); else { toast(t(done)); onSaved() }
+  }
+  return (
+    <Modal open title={t('k163.one', { date: fmtDate(x.as_of, lang) })} onClose={onClose}>
+      {x.void_at ? <Notice kind="warn">{t('k162.voidOwner', { who: x.void_by || '—', when: fmtDateTime(x.void_at, lang, timezone), why: x.void_reason || '—' })}</Notice>
+        : <CheckResult diff={x.book - x.statement} book={Number(x.book)} />}
+      {changedSince(x) && <Notice kind="info" style={{ marginTop: 10 }}>{t('k163.since')} {sinceText(x, t)}</Notice>}
+      <div className="cash-dl">
+        <span>{t('k163.when')}</span><b>{fmtDateTime(x.at, lang, timezone)} · {x.by || t('k162.system')}</b>
+        <span>{t('k163.bookThen')}</span><b>{rp(x.book)}</b>
+        <span>{t('k163.bankThen')}</span><b>{rp(x.statement)}</b>
+        {x.note && <><span>{t('k163.noteShort')}</span><b>{x.note}</b></>}
+      </div>
+      {error && <Notice kind="err" style={{ marginTop: 10 }}>{error}</Notice>}
+      {x.void_at ? <Button loading={busy} onClick={() => run('cash_check_restore', { p_id: x.id }, 'k163.restored')}>{t('k162.restore')}</Button>
+        : ask ? (
+          <div className="adjustbox">
+            <Textarea label={t('k162.whyCancel')} rows={2} value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} />
+            <div className="row" style={{ gap: 8, marginTop: 8, justifyContent: 'flex-end' }}>
+              <Button onClick={() => setAsk(false)}>{t('common.back')}</Button>
+              <Button variant="danger" className="solid" loading={busy} disabled={reason.trim().length < 3} onClick={() => run('cash_check_void', { p_id: x.id, p_reason: reason }, 'k163.cancelled')}>{t('k163.cancel')}</Button>
+            </div>
+          </div>
+        ) : <button type="button" className="linkbtn small cash-danger" onClick={() => setAsk(true)}>{t('k163.cancel')}</button>}
+    </Modal>
   )
 }
 

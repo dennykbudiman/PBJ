@@ -1260,7 +1260,15 @@ tr.short-row td { font-style: italic; }
 .cash-table .cash-void .cash-note, .cash-table .cash-void .cash-amt { text-decoration: line-through; color: var(--faint); font-weight: 600; }
 .cash-table .cash-total td { background: var(--head-bg); font-weight: 800; border-top: 1px solid var(--line); border-bottom: none; }
 .cash-none { text-align: center; padding: 26px 14px !important; }
-.cash-check .field { margin: 0; flex: 0 1 280px; }
+.cash-check .field { margin: 0; flex: 0 1 280px; width: 280px; }
+.cash-check-save { margin-top: 23px; }
+.cash-checks-title { font-size: 13px; font-weight: 700; margin: 18px 0 8px; }
+.cash-checks td { vertical-align: top; }
+.cash-checks .c-result { width: 38%; }
+.cash-checks .cash-void td, .cash-checks .cash-void .cash-amt { color: var(--faint); }
+.cash-checks .cash-void .cash-amt { text-decoration: line-through; }
+.cash-since { margin-top: 3px; }
+.cash-check-note { margin-top: 3px; overflow-wrap: anywhere; }
 .cash-src { margin-bottom: 12px; line-height: 1.6; }
 .cash-dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 14px 0; font-size: 13px; }
 .cash-dl span { color: var(--muted); }
@@ -1303,6 +1311,24 @@ tr.short-row td { font-style: italic; }
   .cash-table .cash-total .c-in, .cash-table .cash-total .c-out { display: none; }
   .cash-table .cash-total .c-date { display: none; }
   .cash-table .cash-none { grid-column: 1 / -1; }
+  /* a bank check on a phone: when and for which day, the two balances side by side, then the result */
+  .cash-check .field { flex: 1 1 100%; width: 100%; }
+  .cash-check-save { margin-top: 0; margin-left: auto; }
+  .cash-checks table { min-width: 0; }
+  .cash-checks thead { display: none; }
+  .cash-checks table, .cash-checks tbody { display: block; }
+  .cash-checks tr { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; padding: 11px 14px; border-bottom: 1px solid var(--line-soft); }
+  .cash-checks td { display: block; padding: 0; border: none !important; background: none !important; text-align: left; }
+  .cash-checks td.num { text-align: left; }
+  .cash-checks .c-when { grid-area: 1 / 1; }
+  .cash-checks .c-asof { grid-area: 1 / 2; }
+  .cash-checks .c-book { grid-area: 2 / 1; }
+  .cash-checks .c-bank { grid-area: 2 / 2; }
+  .cash-checks .c-asof, .cash-checks .c-when .small { font-size: 11.5px; color: var(--muted); }
+  .cash-checks .c-asof::before { content: attr(data-label) ' '; }
+  .cash-checks .c-book, .cash-checks .c-bank { font-weight: 700; }
+  .cash-checks .c-book::before, .cash-checks .c-bank::before { content: attr(data-label); display: block; font-size: 11px; font-weight: 600; color: var(--muted); }
+  .cash-checks .c-result { grid-area: 3 / 1 / 4 / 3; width: auto; }
 }
 /* on paper: the size of the other printouts (153), the four sums in one row, room for the description, and greys dark
    enough for a black-and-white printer */

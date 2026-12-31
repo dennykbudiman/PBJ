@@ -272,7 +272,7 @@ export const GUIDE_STAFF = [
   "- Tulis baris: Uang keluar atau Uang masuk, Tanggal, Jumlah, **Untuk apa**, Keterangan, PT atau truk (boleh kosong), Foto struk → Simpan. Pilihan yang belum ada: **+ Tulis yang baru…**; ganti nama atau sembunyikan lewat **Atur pilihan \"Untuk apa\"**.",
   "- Muncul sendiri: pembayaran perusahaan ke bengkel dan pembayaran bengkel ke supplier. Yang dibayar PT langsung ke supplier tidak masuk. Tanggal dan jumlahnya diubah di pembayarannya; bila tidak lewat rekening ini (mis. tunai), buka barisnya → **Jangan hitung baris ini**.",
   "- Baris tidak dihapus: **Batalkan baris ini** dengan alasan; baris tetap ada, dicoret, dan bisa dikembalikan.",
-  "- **Cocokkan dengan bank**: isi saldo di rekening koran; Axle menulis Cocok atau Selisihnya.",
+  "- **Cocokkan dengan bank**: isi saldo di rekening koran (catatan boleh kosong) → Simpan; Axle menulis Cocok atau Selisihnya. Setiap pencocokan tetap ada di **Riwayat pencocokan, semua bulan** (sejak update 163): kapan, siapa, saldo buku dan bank saat dicek, dan saldo buku sekarang bila barisnya berubah sesudahnya. Salah isi: klik barisnya → **Batalkan pencocokan ini** dengan alasan.",
   "",
   "## 12. Kalender (Pekerjaan → Kalender) dan janji servis (buat/ubah: Pemilik, Admin, Service advisor; lainnya melihat)",
   "",

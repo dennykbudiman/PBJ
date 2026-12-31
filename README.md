@@ -64,7 +64,7 @@ npm run dev
 - Job `100001`, invoice `INV-000001`, stock PO `900001`, job PO `100042-101` (`jobNo`, `invoiceNo`, `stockPoNo`).
 - Every PO delivery lands on the shelf; invoicing a job takes its approved parts off. PO money sums use `lineAmount()` in `src/lib/inventory.js`, the same as `po_line_amount()` in the database.
 
-- Menu (update 162): `src/lib/nav.js` holds the seven areas, their tabs, who sees them, and where moved addresses now lead; `src/pages/WorkArea.jsx` (Pekerjaan) and `src/pages/finance` (Keuangan, with the cash book, migration 162) are the two new areas
+- Menu (update 162): `src/lib/nav.js` holds the seven areas, their tabs, who sees them, and where moved addresses now lead; `src/pages/WorkArea.jsx` (Pekerjaan) and `src/pages/finance` (Keuangan, with the cash book, migrations 162 and 163) are the two new areas
 
 ## Going live (summary)
 
