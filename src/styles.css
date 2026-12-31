@@ -1285,7 +1285,7 @@ tr.short-row td { font-style: italic; }
 @media screen and (max-width: 700px) {
   .cash-table table { min-width: 0; }
   .cash-table thead { display: none; }
-  .cash-table table, .cash-table tbody, .cash-table tfoot { display: block; }
+  .cash-table table, .cash-table tbody { display: block; }
   .cash-table tr { display: grid; grid-template-columns: auto 1fr auto; column-gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--line-soft); }
   .cash-table td { display: block; padding: 0; border: none !important; background: none !important; }
   .cash-table td:empty { display: none; }
@@ -1304,8 +1304,26 @@ tr.short-row td { font-style: italic; }
   .cash-table .cash-total .c-date { display: none; }
   .cash-table .cash-none { grid-column: 1 / -1; }
 }
+/* on paper: the size of the other printouts (153), the four sums in one row, room for the description, and greys dark
+   enough for a black-and-white printer */
 @media print {
-  .cashbook .cash-table { border: none; overflow: visible; }
-  .cashbook .cash-table table { min-width: 0; }
-  .cashbook .cash-table td, .cashbook .cash-table th { padding: 5px 6px; font-size: 9.5pt; }
+  .toasts { display: none !important; }   /* "KAS-001 disimpan" just before Cetak */
+  .cashbook .pagehead { margin-bottom: 8px; }
+  .cashbook .cash-kpis.four { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .cashbook .cash-kpis .kpi-value { font-size: 13px; margin-top: 2px; overflow: visible; }
+  .cashbook .cash-kpis .kpi-label { font-size: 9px; color: #444; }
+  .cashbook .cash-table { border: none; margin-top: 10px !important; }
+  .cashbook .cash-table td, .cashbook .cash-table th { padding: 3px 6px; font-size: 10px; white-space: nowrap; }
+  .cashbook .cash-table th { font-size: 9px; color: #444; border-bottom: 1px solid #333; }
+  .cashbook .cash-table tr.print-cap th { white-space: normal; }
+  .cashbook .cash-table td.c-what { width: 46%; white-space: normal; }
+  .cashbook .cash-table td .small { font-size: 9px; color: #444; }
+  .cashbook .cash-table .cash-void td, .cashbook .cash-table .cash-void .cash-note, .cashbook .cash-table .cash-void .cash-amt { color: #555; }
+  .cashbook .cash-table .cash-total { break-before: avoid; }
+  .cashbook .cash-table .cash-total td { border-top: 1px solid #333; }
+  .cashbook .badge { font-size: 8.5px; padding: 0 5px; border: 1px solid currentColor; }
+  .cashbook .cash-check { break-inside: avoid; }
+  .cashbook .cash-check h2 { font-size: 12px; }
+  .cashbook .cash-check .notice { font-size: 10.5px; margin-top: 4px !important; padding: 5px 8px; border: 1px solid #999; border-radius: 6px; }
+  .cashbook .cash-check .small { font-size: 9.5px; color: #444; margin-top: 4px !important; }
 }

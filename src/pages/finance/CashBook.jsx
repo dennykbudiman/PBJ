@@ -22,7 +22,7 @@ const photoError = (e, t) => (e?.message === 'NOTA_BAD_TYPE' ? t('k162.photoType
 
 export default function CashBook() {
   const { t, lang } = useT()
-  const { timezone } = useShop()
+  const { timezone, settings: shop } = useShop()
   const [month, setMonth] = useState(null)      // 'YYYY-MM', or null = this month
   const [d, setD] = useState(null)
   const [error, setError] = useState(null)
@@ -82,6 +82,7 @@ export default function CashBook() {
 
   return (
     <div className="cashbook">
+      <div className="print-only small">{shop?.shop_name || shop?.legal_name}</div>
       <PageHead title={t('k162.title', { month: label })} sub={d.account_name || t('k162.sub')}
         actions={(
           <div className="row wrap no-print" style={{ gap: 8 }}>
@@ -111,7 +112,9 @@ export default function CashBook() {
 
       <div className="table cash-table" style={{ marginTop: 14 }}>
         <table>
-          <thead><tr><th>{t('k162.date')}</th><th>{t('k162.no')}</th><th>{t('k162.what')}</th><th className="num">{t('k162.in')}</th><th className="num">{t('k162.out')}</th><th className="num">{t('k162.balance')}</th></tr></thead>
+          {/* on paper the head repeats on every page, with the shop, the month and the account above it (as in Tagihan PT) */}
+          <thead><tr className="print-only print-cap"><th colSpan={6}>{[shop?.shop_name || shop?.legal_name, t('k162.title', { month: label }), d.account_name].filter(Boolean).join(' · ')}</th></tr>
+            <tr><th>{t('k162.date')}</th><th>{t('k162.no')}</th><th>{t('k162.what')}</th><th className="num">{t('k162.in')}</th><th className="num">{t('k162.out')}</th><th className="num">{t('k162.balance')}</th></tr></thead>
           <tbody>
             <tr className="cash-open"><td className="c-date">{fmtDate(d.start_on > d.month ? d.start_on : d.month, lang)}</td><td className="c-no" /><td className="c-what"><b>{t('k162.opening')}</b></td><td className="num c-in" /><td className="num c-out" /><td className="num c-bal"><b>{rp(d.opening)}</b></td></tr>
             {d.lines.map((l) => (
@@ -133,8 +136,9 @@ export default function CashBook() {
               </tr>
             ))}
             {d.lines.length === 0 && <tr><td colSpan={6} className="muted cash-none">{t('k162.none')}</td></tr>}
+            {/* a plain last row: a table footer would be printed at the bottom of every page */}
+            {d.lines.length > 0 && <tr className="cash-total"><td className="c-date" /><td className="c-no" /><td className="c-what">{closing}</td><td className="num c-in">{rp(d.total_in)}</td><td className="num c-out">{rp(d.total_out)}</td><td className="num c-bal">{rp(d.closing)}</td></tr>}
           </tbody>
-          {d.lines.length > 0 && <tfoot><tr className="cash-total"><td className="c-date" /><td className="c-no" /><td className="c-what">{closing}</td><td className="num c-in">{rp(d.total_in)}</td><td className="num c-out">{rp(d.total_out)}</td><td className="num c-bal">{rp(d.closing)}</td></tr></tfoot>}
         </table>
       </div>
 
@@ -435,18 +439,25 @@ function BankCheck({ d, label, onSaved }) {
   }
   return (
     <Card title={t('k162.checkTitle')} style={{ marginTop: 14 }} className={`cash-check ${d.check ? '' : 'no-print'}`}>
-      <form onSubmit={save} className="row wrap" style={{ gap: 10, alignItems: 'flex-end' }} noValidate>
+      <form onSubmit={save} className="row wrap no-print" style={{ gap: 10, alignItems: 'flex-end' }} noValidate>
         <Input label={t('k162.statement')} value={text} inputMode="numeric" autoComplete="off" onChange={(e) => { setError(null); setText(e.target.value) }} hint={t('k162.statementHint', { month: label })} />
         {(!saved || again) && <Button type="submit" className="no-print" loading={busy} disabled={!text.trim()}>{t('k162.saveCheck')}</Button>}
         {d.check && <button type="button" className="linkbtn small no-print" disabled={busy} onClick={() => save(null, null)}>{t('common.clear')}</button>}
       </form>
       {error && <Notice kind="err" style={{ marginTop: 10 }}>{error}</Notice>}
-      {typed && (diff === 0
-        ? <Notice kind="ok" style={{ marginTop: 10 }}><b>{t('k162.match')}</b> {t('k162.matchText', { amount: rp(book) })}</Notice>
-        : <Notice kind="warn" style={{ marginTop: 10 }}><b>{t('k162.diff', { amount: rp(Math.abs(diff)) })}</b> {t(diff > 0 ? 'k162.diffOut' : 'k162.diffIn')}</Notice>)}
+      {typed && <div className="no-print"><CheckResult diff={diff} book={book} /></div>}
+      {/* on paper: the check that was saved, not a figure that is only being typed */}
+      {d.check && <div className="print-only"><CheckResult diff={Number(d.check.diff)} book={Number(d.check.book)} /></div>}
       {d.check && <div className="small muted" style={{ marginTop: 8 }}>{t('k162.checkedBy', { who: d.check.by || '—', when: fmtDateTime(d.check.at, lang, timezone), date: fmtDate(d.check.as_of, lang), amount: rp(d.check.statement) })}</div>}
     </Card>
   )
+}
+
+function CheckResult({ diff, book }) {
+  const { t } = useT()
+  return diff === 0
+    ? <Notice kind="ok" style={{ marginTop: 10 }}><b>{t('k162.match')}</b> {t('k162.matchText', { amount: rp(book) })}</Notice>
+    : <Notice kind="warn" style={{ marginTop: 10 }}><b>{t('k162.diff', { amount: rp(Math.abs(diff)) })}</b> {t(diff > 0 ? 'k162.diffOut' : 'k162.diffIn')}</Notice>
 }
 
 // "Atur pilihan Untuk apa": rename a choice (every line with it follows) or hide it (the lines keep it)
