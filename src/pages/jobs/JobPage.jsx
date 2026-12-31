@@ -29,6 +29,7 @@ import AppointmentModal from '../calendar/AppointmentModal'
 import OrderModal from '../inventory/OrderModal'
 import AddToJobModal from '../inventory/AddToJobModal'
 import { poLinesNotOnJob } from '../../lib/inventory'
+import { jobListPath } from '../../lib/nav'
 import { PartsOrdersCard, partCandidates } from './JobParts'
 import { ApprovalModal, CreditModal, DiscountModal, FeeModal, FleetDecisionModal, InvoiceModal, PayBackCreditModal, PaymentModal, ReasonModal } from './JobModals'
 
@@ -94,7 +95,7 @@ export default function JobPage({ id }) {
 
   // Tab title: "DA 8130 BN · #100001" (Nov 3, Denny: tell many open job tabs apart).
   usePageTitle(job ? [plateDriver(job.vehicle, job.ro.driver_name || job.vehicle?.driver_name), `#${jobNo(job.ro.job_number)}`].filter(Boolean).join(' · ') : null)
-  if (missing) return <Page><Card><Empty icon="info" title={t('job.notFound')} action={<Link className="btn" to="/customers/repair-orders">{t('job.backToList')}</Link>} /></Card></Page>
+  if (missing) return <Page><Card><Empty icon="info" title={t('job.notFound')} action={<Link className="btn" to={jobListPath(isFleet)}>{t('job.backToList')}</Link>} /></Card></Page>
   if (!job || !cat) return <Page><div className="muted">{error ? errorText(error, t) : t('common.loading')}</div></Page>
 
   const ro = job.ro
@@ -329,7 +330,7 @@ export default function JobPage({ id }) {
           <Button variant="danger" className="solid" loading={busy} onClick={async () => {
             const { error: err } = await supabase.from('repair_orders').delete().eq('id', ro.id)
             if (err) { close(); return run(async () => ({ error: err })) }
-            navigate('/customers/repair-orders', { replace: true })
+            navigate(jobListPath(isFleet), { replace: true })
           }}>{t('job.deleteYes')}</Button></>}>
         {t('job.deleteText', { no: jobNo(ro.job_number) })}
       </Modal>

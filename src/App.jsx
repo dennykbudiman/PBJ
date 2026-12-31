@@ -17,9 +17,11 @@ import SearchPage from './pages/SearchPage'
 import CatalogArea from './pages/catalog/CatalogArea'
 import JobsArea from './pages/jobs/JobsArea'
 import PrintJob from './pages/print/PrintJob'
-import BoardPage from './pages/board/BoardPage'
 import TodayPage from './pages/TodayPage'
-import CalendarPage from './pages/calendar/CalendarPage'
+import WorkArea from './pages/WorkArea'
+import FinanceArea from './pages/finance/FinanceArea'
+import AreaTabs from './components/AreaTabs'
+import { movedTo } from './lib/nav'
 import InventoryArea from './pages/inventory/InventoryArea'
 import PrintPo from './pages/print/PrintPo'
 import PrintHistory from './pages/print/PrintHistory'
@@ -28,16 +30,21 @@ import PrintTalangan from './pages/print/PrintTalangan'
 import PrintRekap from './pages/print/PrintRekap'
 import PrintStatement from './pages/print/PrintStatement'
 import FleetDashboard from './pages/FleetDashboard'
-import IncentivePage from './pages/IncentivePage'
 import NotaPhone from './pages/NotaPhone'
 import KmPhone from './pages/KmPhone'
-import KmCheck from './pages/KmCheck'
 import PrintKmQr from './pages/print/PrintKmQr'
 
 // Old-style links (/vehicles/<id>, e.g. from notifications) open the vehicle under Customers.
 function VehiclesRedirect() {
   const rest = useLocation().pathname.replace(/^\/vehicles/, '')
   return <Navigate to={`/customers/vehicles${rest}`} replace />
+}
+
+// Screens that moved to another part of the menu (update 162): the old address, with what follows it, opens the new one.
+function Moved({ children }) {
+  const { pathname, search, hash } = useLocation()
+  const to = movedTo(pathname)
+  return to ? <Navigate to={`${to}${search}${hash}`} replace /> : children
 }
 
 export default function App() {
@@ -55,7 +62,9 @@ export default function App() {
   if (isFleet) return <FleetRoutes />
   if (!isStaff) return <AccountPending />
 
+  const tabs = <AreaTabs area="dashboard" />
   return (
+    <Moved>
     <Routes>
       <Route path="print/po/*" element={<PrintPo />} />
       <Route path="print/history" element={<PrintHistory />} />
@@ -66,10 +75,9 @@ export default function App() {
       <Route path="print/statement" element={<PrintStatement />} />
       <Route path="print/*" element={<PrintJob />} />
       <Route element={<Layout />}>
-        <Route index element={<Dashboard />} />
-        <Route path="today" element={<TodayPage />} />
-        <Route path="board" element={<BoardPage />} />
-        <Route path="calendar" element={<CalendarPage />} />
+        <Route index element={<>{tabs}<Dashboard /></>} />
+        <Route path="today" element={<>{tabs}<TodayPage /></>} />
+        <Route path="work/*" element={<WorkArea />} />
         <Route path="customers/*" element={<CustomersArea />} />
         <Route path="vehicles/*" element={<VehiclesRedirect />} />
         <Route path="catalog/*" element={<CatalogArea />} />
@@ -77,13 +85,13 @@ export default function App() {
         <Route path="inventory/*" element={<InventoryArea />} />
         <Route path="reports/*" element={<ReportsArea />} />
         <Route path="search" element={<SearchPage />} />
-        <Route path="insentif" element={<IncentivePage />} />
-        <Route path="km-check" element={<KmCheck />} />
+        <Route path="finance/*" element={<FinanceArea />} />
         <Route path="settings" element={<Settings />} />
         <Route path="set-password" element={<Navigate to="/" replace />} />
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>
+    </Moved>
   )
 }
 

@@ -31,7 +31,7 @@ export default function IncentiveCard({ ownerAdmin }) {
         <div className="row wrap" style={{ gap: 8, marginBottom: 8 }}>
           <h2 style={{ margin: 0 }}>{t('u62.cardTitle', { month: label })}</h2>
           <Badge color="amber">{t('u62.estimate')}</Badge>
-          <div className="spacer" /><Link className="small" to="/insentif">{t('u62.toTab')} →</Link>
+          <div className="spacer" /><Link className="small" to="/finance/incentive">{t('u62.toTab')} →</Link>
         </div>
         <div className="table compact flush">
           <table>

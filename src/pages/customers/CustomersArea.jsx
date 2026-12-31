@@ -9,6 +9,8 @@ import VehiclePanel from './VehiclePanel'
 import VehicleForm from './VehicleForm'
 import JobLists from '../jobs/JobLists'
 import ServiceDueList from './ServiceDue'
+import BringInPanel from '../../components/BringInPanel'
+import AreaTabs from '../../components/AreaTabs'
 import { useCustomerData } from './useCustomerData'
 import { useAuth } from '../../context/AuthContext'
 import { useShop } from '../../context/ShopContext'
@@ -17,7 +19,9 @@ import { errorText } from '../../lib/supabase'
 import { jobNo, km, rp } from '../../lib/format'
 import { CUSTOMER_TYPES, TYPE_COLOR, VEHICLE_STATUS_COLOR, normalizePlate, npwpDigits, vehicleName } from '../../lib/customers'
 
-const TABS = ['customers', 'vehicles', 'service-due', 'repair-orders', 'invoices', 'payments', 'deferred']
+// A Fleet manager's "Armada saya" has all of these; for staff (162) this area is Armada: Perusahaan, Kendaraan and
+// Perlu dipanggil, and the lists of jobs and payments are under Pekerjaan and Keuangan.
+const TABS = ['customers', 'vehicles', 'service-due', 'repair-orders', 'invoices', 'payments', 'deferred', 'call']
 // /customers, /customers/<id>, /customers/vehicles, /customers/vehicles/<id>, /customers/<other tab>
 function parsePath(pathname) {
   const parts = pathname.split('/').filter(Boolean).slice(1).map(decodeURIComponent)
@@ -41,7 +45,7 @@ export default function CustomersArea() {
   const { t } = useT()
   const navigate = useNavigate()
   const location = useLocation()
-  const { can } = useAuth()
+  const { can, isFleet } = useAuth()
   const { timezone } = useShop()
   const canEdit = can('edit_customers')
   const { tab, id } = parsePath(location.pathname)
@@ -61,15 +65,17 @@ export default function CustomersArea() {
 
   const go = (path) => navigate(path)
 
-  const tabs = (
+  const tabs = !isFleet ? <AreaTabs area="fleet" /> : (
     <SubTabs
-      tabs={TABS.map((x) => ({ value: x, label: t(`cust.area.${x}`) }))}
+      tabs={TABS.filter((x) => x !== 'call').map((x) => ({ value: x, label: t(`cust.area.${x}`) }))}
       active={tab}
       onChange={(x) => go(x === 'customers' ? '/customers' : `/customers/${x}`)}
     />
   )
 
-  if (tab === 'service-due') return <Page tabs={tabs}><ServiceDueList /></Page>
+  // who to call in (from the last visit and the plans), then every service schedule that is due
+  if (tab === 'call' && !isFleet) return <Page tabs={tabs}>{can('edit_jobs') && <BringInPanel />}<ServiceDueList /></Page>
+  if (tab === 'service-due' || tab === 'call') return <Page tabs={tabs}><ServiceDueList /></Page>
   if (!['customers', 'vehicles'].includes(tab)) {
     return (
       <Page tabs={tabs}>
@@ -106,6 +112,7 @@ export default function CustomersArea() {
 
 function CustomersTab({ data, id, canEdit, reload, go, onNew, onEdit, onAddVehicle }) {
   const { t, lang } = useT()
+  const { isFleet } = useAuth()
   const [q, setQ] = useState('')
   const [type, setType] = useState('all')
   const [showInactive, setShowInactive] = useState(false)
@@ -135,7 +142,7 @@ function CustomersTab({ data, id, canEdit, reload, go, onNew, onEdit, onAddVehic
       <div className="split-main">
         <div className="pagehead">
           <div>
-            <h1>{t('nav.customers')}</h1>
+            <h1>{t(isFleet ? 'nav.customers' : 'm162.tab.companies')}</h1>
             <div className="sub">{t('cust.sub')}</div>
           </div>
           <div className="spacer" />

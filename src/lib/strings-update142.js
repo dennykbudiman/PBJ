@@ -69,7 +69,7 @@ export const u142En = {
   'u142.errOil': 'Choose the oil', 'u142.errLitres': 'Litres must be more than 0', 'u142.errPayer': 'Who paid for the drum?', 'u142.errDate': 'Choose the date',
   // 142c
   'u142.payerInvoiced': 'This PO\'s job is invoiced: void the invoice to change who pays.',
-  'u142.payerShopCompany': 'This company pays the shop, so the PT doesn\'t pay this PO (Pelanggan → company → "Pays its suppliers directly").',
+  'u142.payerShopCompany': 'This company pays the shop, so the PT doesn\'t pay this PO (Fleet → Companies → company → "Pays its suppliers directly").',
   'u142.dashInvoicedShop': 'Shop\'s invoices this month',
   'u142.dashSettled': 'Paid directly by the PTs this month',
   'u142.dashSettledSub': 'Parts and outside work the PTs paid their suppliers for themselves, on this month\'s invoices. Not the shop\'s money.',
@@ -141,7 +141,7 @@ export const u142Id = {
   'u142.errOil': 'Pilih olinya', 'u142.errLitres': 'Liter harus lebih dari 0', 'u142.errPayer': 'Siapa yang membayar drum ini?', 'u142.errDate': 'Pilih tanggalnya',
   // 142c
   'u142.payerInvoiced': 'Pekerjaan PO ini sudah di-invoice: batalkan (void) invoice-nya untuk mengubah siapa yang membayar.',
-  'u142.payerShopCompany': 'Perusahaan ini membayar ke bengkel, jadi PO ini tidak dibayar PT (Pelanggan → perusahaan → "Part dibayar langsung oleh PT ke supplier").',
+  'u142.payerShopCompany': 'Perusahaan ini membayar ke bengkel, jadi PO ini tidak dibayar PT (Armada → Perusahaan → perusahaannya → "Part dibayar langsung oleh PT ke supplier").',
   'u142.dashInvoicedShop': 'Tagihan bengkel bulan ini',
   'u142.dashSettled': 'Dibayar langsung oleh PT bulan ini',
   'u142.dashSettledSub': 'Part dan pekerjaan luar yang dibayar sendiri oleh PT ke supplier, di invoice bulan ini. Bukan uang bengkel.',

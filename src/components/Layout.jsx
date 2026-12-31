@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import Icon from './Icon'
 import TanyaClaude from './TanyaClaude'
@@ -10,18 +10,7 @@ import { useShop } from '../context/ShopContext'
 import { useT } from '../lib/i18n'
 import { initials } from '../lib/format'
 import { setRouteTitle } from '../lib/branding'
-
-export const NAV = [
-  { to: '/', key: 'nav.dashboard', icon: 'layout-dashboard', end: true },
-  { to: '/today', key: 'nav.today', icon: 'clipboard' },
-  { to: '/board', key: 'nav.board', icon: 'layout-kanban' },
-  { to: '/calendar', key: 'nav.calendar', icon: 'calendar' },
-  { to: '/customers', key: 'nav.customers', icon: 'users' },
-  { to: '/catalog', key: 'nav.catalog', icon: 'book' },
-  { to: '/inventory', key: 'nav.inventory', icon: 'packages' },
-  { to: '/reports', key: 'nav.reports', icon: 'chart-bar', perm: 'view_reports' },
-  { to: '/insentif', key: 'nav.incentive', icon: 'wallet', ownerAdmin: true },   // item 62 (154b): Pemilik/Admin only
-]
+import { areaOf, areasFor, tabOf } from '../lib/nav'
 
 // The "+" quick-create menu. Each entry switches on as its screen is built.
 const CREATE = [
@@ -29,7 +18,7 @@ const CREATE = [
   { key: 'create.customer', icon: 'users', to: '/customers?new=1', perm: 'edit_customers' },
   { key: 'create.vehicle', icon: 'car', to: '/customers/vehicles?new=1', perm: 'edit_customers' },
   { key: 'create.part', icon: 'book', to: '/catalog/parts/new', perm: 'edit_catalog' },
-  { key: 'create.appointment', icon: 'calendar', to: '/calendar?new=1', perm: 'edit_jobs' },
+  { key: 'create.appointment', icon: 'calendar', to: '/work/calendar?new=1', perm: 'edit_jobs' },
   { key: 'create.po', icon: 'packages', to: '/inventory/purchase-orders?new=1', perm: 'manage_inventory' },
 ]
 
@@ -135,47 +124,79 @@ const FLEET_NAV = [
   { to: '/customers', key: 'nav.myFleet', icon: 'users' },
 ]
 
-// The tab title for list pages, from the address: "Inventaris – Pesanan pembelian". Pages showing one record (a job,
-// vehicle, company, purchase order) set their own, more specific title (usePageTitle).
-const AREA_TABS = { customers: 'cust.area', catalog: 'cat.tab', inventory: 'inv.tab', reports: 'rep.tab' }
-const AREA_NAV = { customers: 'nav.customers', catalog: 'nav.catalog', inventory: 'nav.inventory', reports: 'nav.reports' }
-const AREA_FIRST = { customers: 'customers', catalog: 'parts', inventory: 'stock', reports: 'sales' }
-export function routeTitleFor(pathname, t, isFleet) {
-  const [area, sub] = pathname.split('/').filter(Boolean)
-  if (!area) return t('nav.dashboard')
-  if (area === 'board') return t('nav.board')
-  if (area === 'today') return t('nav.today')
-  if (area === 'calendar') return t('nav.calendar')
-  if (area === 'search') return t('title.search')
-  if (area === 'settings') return t('nav.settings')
-  if (area === 'insentif') return t('nav.incentive')
-  if (area === 'jobs') return sub === 'new' ? t('title.newJob') : t('nav.jobs')
-  if (AREA_TABS[area]) {
-    const main = t(area === 'customers' && isFleet ? 'nav.myFleet' : AREA_NAV[area])
-    const tab = sub || AREA_FIRST[area]
-    const label = t(`${AREA_TABS[area]}.${tab}`)
-    return tab === AREA_FIRST[area] || label === `${AREA_TABS[area]}.${tab}` ? main : `${main} – ${label}`
+// With a mouse, resting on a menu item lists its tabs, so Kalender or Hari ini is still one click from anywhere, as when
+// they were in the top bar themselves. By touch or keyboard the item opens its area and the tabs are right under it.
+function NavItem({ tabs, children }) {
+  const { t } = useT()
+  const [at, setAt] = useState(null) // where the list hangs (fixed, as the bar itself scrolls sideways)
+  const timer = useRef(null)
+  useEffect(() => () => clearTimeout(timer.current), [])
+  const close = () => { clearTimeout(timer.current); setAt(null) }
+  function enter(e) {
+    if (!tabs || e.pointerType !== 'mouse') return
+    const box = e.currentTarget.getBoundingClientRect()
+    clearTimeout(timer.current)
+    timer.current = setTimeout(() => setAt({ left: Math.round(box.left), top: Math.round(box.bottom) }), 120)
   }
-  return ''
+  return (
+    <div className="navitem" onPointerEnter={enter} onPointerLeave={close} onClick={close}>
+      {children}
+      {at && (
+        <div className="navdrop" style={at}>
+          <div className="navdrop-list">{tabs.map((x) => <Link key={x.path} to={x.path} tabIndex={-1}>{t(x.key)}</Link>)}</div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+// The tab title for list pages, from the address: "Part & stok – Purchase order". Pages showing one record (a job,
+// vehicle, company, purchase order) set their own, more specific title (usePageTitle).
+const AREA_TABS = { customers: 'cust.area', catalog: 'cat.tab', reports: 'rep.tab' }
+export function routeTitleFor(pathname, t, isFleet) {
+  const [first, sub] = pathname.split('/').filter(Boolean)
+  if (first === 'search') return t('title.search')
+  if (first === 'settings') return t('nav.settings')
+  if (first === 'jobs') return sub === 'new' ? t('title.newJob') : t('nav.jobs')
+  const area = areaOf(pathname)
+  if (!area) return ''
+  const main = t(isFleet && first === 'customers' ? 'nav.myFleet' : area.label)
+  // a Fleet manager's own tabs, the catalog's and the reports' come from their pages; the rest from the menu
+  const inner = isFleet || first === 'catalog' || first === 'reports' ? AREA_TABS[first] && sub && `${AREA_TABS[first]}.${sub}` : null
+  const tab = inner ? null : tabOf(area.key, pathname)
+  const label = inner ? (t(inner) === inner ? '' : t(inner)) : tab && tab !== area.tabs[0] && area.tabs.length > 1 && !isFleet ? t(tab.key) : ''
+  return label ? `${main} – ${label}` : main
 }
 
 export default function Layout() {
   const { t } = useT()
-  const { can, isFleet, roleName } = useAuth()
+  const auth = useAuth()
+  const { isFleet } = auth
   const { pathname } = useLocation()
   useEffect(() => { setRouteTitle(routeTitleFor(pathname, t, isFleet)) }, [pathname, t, isFleet])
   useEffect(() => () => setRouteTitle(''), []) // signed out: the sign-in page shows just the shop name
-  const nav = isFleet ? FLEET_NAV : NAV.filter((n) => (!n.perm || can(n.perm)) && (!n.ownerAdmin || roleName === 'Owner' || roleName === 'Admin'))
+  // an area opens on the first of its tabs this person sees; it stays lit on every address of the area (a job, a PO …)
+  const here = areaOf(pathname)?.key
+  const nav = isFleet ? FLEET_NAV : areasFor(auth).map((a) => ({ to: a.tabs[0].path, key: a.label, icon: a.icon, on: a.key === here, tabs: a.drop || (a.tabs.length > 1 ? a.tabs : null) }))
+  // On a narrow screen the menu scrolls sideways: keep the current area in view.
+  const navRef = useRef(null)
+  useEffect(() => {
+    const box = navRef.current
+    const el = box?.querySelector('.navlink.active')
+    if (el && box.scrollWidth > box.clientWidth) box.scrollLeft = Math.max(0, el.offsetLeft - box.offsetLeft - (box.clientWidth - el.offsetWidth) / 2)
+  }, [here, nav.length])
   return (
     <div className="app">
       <header className="topnav">
         <Brand />
-        <nav className="mainnav" aria-label={t('nav.main')}>
+        <nav className="mainnav" aria-label={t('nav.main')} ref={navRef}>
           {nav.map((n) => (
-            <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => `navlink ${isActive ? 'active' : ''}`}>
+            <NavItem key={n.key} tabs={n.tabs}>
+            <NavLink to={n.to} end={n.end} aria-current={n.on ? 'page' : undefined} className={({ isActive }) => `navlink ${(n.on ?? isActive) ? 'active' : ''}`}>
               <Icon name={n.icon} size={19} color="#fff" stroke={1.9} />
               {t(n.key)}
             </NavLink>
+            </NavItem>
           ))}
         </nav>
         <div className="topright">

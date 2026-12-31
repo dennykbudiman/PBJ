@@ -140,7 +140,7 @@ export default function CustomerPanel({ customer, stats, vehicles, canEdit, onEd
 
             <div className="row wrap" style={{ marginTop: 14 }}>
               {can('edit_jobs') && <Button variant="primary" icon="plus" onClick={() => navigate(`/jobs/new?customer=${customer.id}`)}>{t('create.job')}</Button>}
-              {can('edit_jobs') && <Button icon="calendar" onClick={() => navigate(`/calendar?new=1&customer=${customer.id}`)}>{t('cust.appointment')}</Button>}
+              {can('edit_jobs') && <Button icon="calendar" onClick={() => navigate(`/work/calendar?new=1&customer=${customer.id}`)}>{t('cust.appointment')}</Button>}
               {canEdit && <Button onClick={onAddVehicle}>{t('cust.addVehicle')}</Button>}
               <Button icon="list" onClick={() => navigate(`/print/history?company=${customer.id}&doc=list`)}>{t('fh.ui.list')}</Button>
               <Button icon="print" onClick={() => navigate(`/print/history?company=${customer.id}&doc=fleet`)}>{t('fh.ui.fleet')}</Button>
@@ -197,7 +197,7 @@ export default function CustomerPanel({ customer, stats, vehicles, canEdit, onEd
             {customer.credit_limit != null && s.balance > Number(customer.credit_limit) && (
               <Notice kind="err" style={{ marginTop: 12 }}>{t('cust.overLimit')}</Notice>
             )}
-            <div className="hint" style={{ marginTop: 12 }}>{t('cust.financesWhere')}</div>
+            <div className="hint" style={{ marginTop: 12 }}>{t(isFleet ? 'cust.financesWhere' : 'm162.financesWhere')}</div>
           </>
         )}
 

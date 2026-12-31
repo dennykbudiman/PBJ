@@ -42,13 +42,14 @@ function Fallback() {
 // /customers ↔ /customers/<id>, /customers/vehicles ↔ /customers/vehicles/<id>, /catalog/<tab> ↔ /catalog/<tab>/<id>.
 // There the list keeps its search and filters (e.g. the company filter on Vehicles); the record's panel is keyed by
 // its id, so it still starts fresh for each record.
-const CUSTOMER_TABS = ['vehicles', 'service-due', 'repair-orders', 'invoices', 'payments', 'deferred']
+const CUSTOMER_TABS = ['vehicles', 'call', 'service-due', 'repair-orders', 'invoices', 'payments', 'deferred']
 export function pageKey(pathname) {
   const parts = pathname.split('/').filter(Boolean)
   if (parts[0] === 'customers') {
     if (parts.length === 2 && !CUSTOMER_TABS.includes(parts[1])) return '/customers'
     if (parts[1] === 'vehicles') return '/customers/vehicles'
   }
+  if (parts[0] === 'inventory' && parts[1] === 'suppliers') return '/inventory/suppliers' // (from the catalog, 162)
   if (parts[0] === 'catalog') return `/catalog/${parts[1] || 'parts'}` // "/catalog" shows Parts
   return pathname
 }

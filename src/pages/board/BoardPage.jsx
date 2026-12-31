@@ -104,7 +104,7 @@ export default function BoardPage() {
     reload()
   }
 
-  const setView = (v) => navigate(v === 'list' ? '/board?view=list' : '/board', { replace: true })
+  const setView = (v) => navigate(v === 'list' ? '/work/board?view=list' : '/work/board', { replace: true })
   const techs = staff.filter((s) => s.roles?.name === 'Technician' || (data?.jobs || []).some((j) => j.techs.includes(s.id)))
   const filtered = Boolean(needle || tech || advisor || priority)
 
@@ -112,7 +112,7 @@ export default function BoardPage() {
     <main className="content board-page">
       <PageHead title={t('nav.board')} sub={t('board.sub')}
         actions={<>
-          <Link className="btn" to="/calendar"><Icon name="calendar" size={15} />{t('nav.calendar')}</Link>
+          <Link className="btn" to="/work/calendar"><Icon name="calendar" size={15} />{t('nav.calendar')}</Link>
           {canEdit && <Button variant="primary" icon="plus" onClick={() => navigate('/jobs/new')}>{t('create.job')}</Button>}
         </>} />
       <div className="filterbar">

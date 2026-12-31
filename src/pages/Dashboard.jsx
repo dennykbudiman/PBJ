@@ -11,7 +11,6 @@ import { fmtDate, num, rp } from '../lib/format'
 import { rpShort } from '../lib/customers'
 import { dayLabel } from '../lib/calendar'
 import { useOwnerAdmin } from '../components/Paperwork'
-import StatementMenu from '../components/StatementMenu'
 import IncentiveCard from '../components/IncentiveCard'
 import BringInPanel from '../components/BringInPanel'
 
@@ -72,8 +71,7 @@ export default function Dashboard() {
 
   return (
     <Page>
-      <PageHead title={t('dash.hello', { name: first })} sub={d ? dayLabel(d.today, lang, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : t('dash.sub')}
-        actions={ownerAdmin ? <StatementMenu /> : null} />
+      <PageHead title={t('dash.hello', { name: first })} sub={d ? dayLabel(d.today, lang, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : t('dash.sub')} />
       {error && <Notice kind="err" style={{ marginBottom: 12 }}>{errorText(error, t)}</Notice>}
       {/* item 62: "Bonus bulan ini" (the person on the incentive; Pemilik/Admin see everyone on it) */}
       <IncentiveCard ownerAdmin={ownerAdmin} />
@@ -85,17 +83,17 @@ export default function Dashboard() {
             <Link className="small" to="/today">{t('day.more')} →</Link>
           </div>
           <div className="dashgrid">
-            <Tile to="/calendar?v=day" icon="calendar" label={t('dash.bookings')} value={num(d.bookings_today)}
+            <Tile to="/work/calendar?v=day" icon="calendar" label={t('dash.bookings')} value={num(d.bookings_today)}
               note={Number(d.requests) ? t('dash.requests', { n: d.requests }) : t('dash.noRequests')} warn={Number(d.requests) > 0} />
             {/* trucks, as on Customers; the jobs per status in the note (one truck can have two open jobs) (151, review 108) */}
-            <Tile to="/board" icon="layout-kanban" label={t('dash.inShop')} value={num(d.in_shop_trucks ?? shopCount)}
+            <Tile to="/work/board" icon="layout-kanban" label={t('dash.inShop')} value={num(d.in_shop_trucks ?? shopCount)}
               note={[Number(d.in_shop_trucks ?? shopCount) !== shopCount ? t('u151.jobsN', { n: shopCount }) : null,
                 HERE.filter((k) => Number(inShop[k])).map((k) => `${t(`job.wf.${k}`)} ${inShop[k]}`).join(' · ')].filter(Boolean).join(' · ') || t('dash.nothingInShop')} />
-            <Tile to="/board" icon="packages" label={t('dash.waitingParts')} value={num(d.waiting_parts)} note={t('dash.waitingPartsNote')} warn={Number(d.waiting_parts) > 0} />
-            <Tile to="/board" icon="check" label={t('dash.readyInv')} value={num(inShop.completed || 0)} note={t('dash.readyNote')} />
+            <Tile to="/work/board" icon="packages" label={t('dash.waitingParts')} value={num(d.waiting_parts)} note={t('dash.waitingPartsNote')} warn={Number(d.waiting_parts) > 0} />
+            <Tile to="/work/board" icon="check" label={t('dash.readyInv')} value={num(inShop.completed || 0)} note={t('dash.readyNote')} />
           </div>
 
-          {/* 156: trucks to call in (the people who book: Owner, Admin, Service advisor) */}
+          {/* 156: trucks to call in (the people who book: Owner, Admin, Service advisor); also on Armada → Perlu dipanggil */}
           {can('edit_jobs') && <BringInPanel />}
 
           {m && (
@@ -114,7 +112,7 @@ export default function Dashboard() {
                 <div className="card" style={{ marginBottom: 12 }}>
                   <div className="row" style={{ alignItems: 'baseline', marginBottom: 6 }}>
                     <b>{t('u142.dashSettled')}</b><div className="spacer" />
-                    {(can('view_costs') || can('pay_supplier_bills')) && <Link className="small" to="/inventory/pt-bills">{t('u142.dashSettledLink')} →</Link>}
+                    {(can('view_costs') || can('pay_supplier_bills')) && <Link className="small" to="/finance/pt-bills">{t('u142.dashSettledLink')} →</Link>}
                   </div>
                   <div className="small muted" style={{ marginBottom: 8 }}>{t('u142.dashSettledSub')}</div>
                   {m.settled_by_pt.map((x) => (
@@ -129,20 +127,20 @@ export default function Dashboard() {
 
           <h2 className="dash-h">{t('dash.attention')}</h2>
           <div className="card attn">
-            <Attn to="/customers/service-due" icon="clock" label={t('dash.service')} count={Number(d.service_overdue) + Number(d.service_due_soon)}
+            <Attn to="/customers/call" icon="clock" label={t('dash.service')} count={Number(d.service_overdue) + Number(d.service_due_soon)}
               detail={t('dash.serviceDetail', { over: d.service_overdue, soon: d.service_due_soon })} danger={Number(d.service_overdue) > 0} />
             {kmCheck && (
-              <Attn to="/km-check" icon="truck" label={t('u158.dash')} count={Number(kmCheck.count)} detail={t('u158.dashDetail', { n: kmCheck.count })} />
+              <Attn to="/work/km-check" icon="truck" label={t('u158.dash')} count={Number(kmCheck.count)} detail={t('u158.dashDetail', { n: kmCheck.count })} />
             )}
             <Attn to="/inventory/stock" icon="packages" label={t('dash.lowStock')} count={Number(d.low_stock)} detail={t('dash.lowStockDetail')} />
             {d.bills && (can('view_costs') || can('pay_supplier_bills')) && (
-              <Attn to="/inventory/bills" icon="wallet" label={t('dash.bills')} count={Number(d.bills.owed) > 0 ? 1 : 0} value={rp(d.bills.owed)}
+              <Attn to="/finance/supplier-bills" icon="wallet" label={t('dash.bills')} count={Number(d.bills.owed) > 0 ? 1 : 0} value={rp(d.bills.owed)}
                 detail={t('dash.billsDetail', { overdue: rp(d.bills.overdue), soon: rp(d.bills.due_7) })} danger={Number(d.bills.overdue) > 0} />
             )}
             <Attn to="/inventory/cores" icon="layers" label={t('dash.cores')} count={Number(d.cores_to_retrieve) + Number(d.cores_to_return)}
               detail={t('dash.coresDetail', { take: d.cores_to_retrieve, send: d.cores_to_return })} />
             <Attn to="/inventory/returns" icon="undo" label={t('dash.returns')} count={Number(d.returns_open)} detail={t('dash.returnsDetail')} />
-            <Attn to="/board" icon="wrench" label={t('dash.estimates')} count={Number(d.open_estimates)} detail={t('dash.estimatesDetail')} />
+            <Attn to="/work/board" icon="wrench" label={t('dash.estimates')} count={Number(d.open_estimates)} detail={t('dash.estimatesDetail')} />
             {waiting && (() => {
               const list = waiting.list || []
               const late = list.filter((x) => x.late).length
@@ -154,7 +152,7 @@ export default function Dashboard() {
               )
             })()}
             {ownerAdmin && papers && (
-              <Attn to="/customers/invoices?berkas=no" icon="receipt" label={t('u148.dash')} count={Number(papers.count)}
+              <Attn to="/work/invoices?berkas=no" icon="receipt" label={t('u148.dash')} count={Number(papers.count)}
                 detail={papers.oldest ? t('u148.dashDetail', { date: fmtDate(papers.oldest, lang, timezone) }) : ''} />
             )}
           </div>

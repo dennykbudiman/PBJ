@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Page } from '../../components/Layout'
-import { Button, Card, Empty, Notice, SubTabs } from '../../components/ui'
+import { Button, Card, Empty, Notice } from '../../components/ui'
 import { useAuth } from '../../context/AuthContext'
 import { useShop } from '../../context/ShopContext'
 import { useT } from '../../lib/i18n'
@@ -20,56 +20,71 @@ import InventoryReport from './InventoryReport'
 import ServiceReport from './ServiceReport'
 import PrintRekap from '../print/PrintRekap'
 import PrintedBy from '../../components/PrintedBy'
-import { useOwnerAdmin } from '../../components/Paperwork'
-import CloseReport from './CloseReport'
 import PurchasesReport from './PurchasesReport'
 import RepeatsReport from './RepeatsReport'
 import StockReport from './StockReport'
 
 // 'rekap' (item 43, Nov 12): the service summary per company; every role with view_reports (Kasir too)
-export const REPORT_TABS = ['sales', 'aging', 'payments', 'profit', 'technicians', 'fleet', 'rekap', 'inventory', 'stock', 'purchases', 'service', 'repeats', 'close']
+// 162: grouped by what they are about, in a list at the side (a strip on a phone). Tutup bulan is under Keuangan.
+const GROUPS = [
+  ['money', ['sales', 'aging', 'payments', 'profit', 'purchases']],
+  ['shop', ['technicians', 'fleet', 'rekap', 'service', 'repeats']],
+  ['stock', ['inventory', 'stock']],
+]
+export const REPORT_TABS = GROUPS.flatMap(([, list]) => list)
 // Reports that show cost prices also need the view_costs permission.
 const NEEDS_COSTS = ['profit', 'inventory', 'stock']
 // The workshop's own reports need view_ops_reports (Owner, Admin, Service advisor); a Cashier doesn't see them.
 const NEEDS_OPS = ['technicians', 'fleet', 'service', 'repeats']
-// 151: Tutup bulan is the owner's and admin's; Pembelian for those who see costs or pay supplier bills
-const OWNER_ONLY = ['close']
+// 151: Pembelian for those who see costs or pay supplier bills
 const NEEDS_BUYING = ['purchases']
 
 // /reports → Sales, /reports/<tab>
 export default function ReportsArea() {
-  const { t, lang } = useT()
-  const { timezone } = useShop()
+  const { t } = useT()
   const navigate = useNavigate()
   const location = useLocation()
   const { can } = useAuth()
-  const ownerAdmin = useOwnerAdmin()
   const buying = can('view_costs') || can('pay_supplier_bills')
   const part = location.pathname.split('/').filter(Boolean)[1]
   const tab = REPORT_TABS.includes(part) ? part : 'sales'
   // Tabs the role can't open are left out (a link straight to one still explains why).
   const shown = REPORT_TABS.filter((x) => (!NEEDS_OPS.includes(x) || can('view_ops_reports')) && (!NEEDS_COSTS.includes(x) || can('view_costs'))
-    && (!OWNER_ONLY.includes(x) || ownerAdmin) && (!NEEDS_BUYING.includes(x) || buying))
-  const tabs = <SubTabs tabs={shown.map((x) => ({ value: x, label: t(`rep.tab.${x}`) }))} active={tab} onChange={(x) => navigate(`/reports/${x}`)} />
+    && (!NEEDS_BUYING.includes(x) || buying))
+  // On a narrow screen the list is a strip that scrolls sideways: keep the chosen report in view.
+  const nav = useRef(null)
+  useEffect(() => {
+    const box = nav.current
+    const el = box?.querySelector('button.on')
+    if (el && box.scrollWidth > box.clientWidth) box.scrollLeft = Math.max(0, el.offsetLeft - box.offsetLeft - (box.clientWidth - el.offsetWidth) / 2)
+  }, [tab])
   if (!can('view_reports')) {
     return <Page><Card><Empty icon="chart-bar" title={t('rep.noAccessTitle')}>{t('rep.noAccessText')}</Empty></Card></Page>
   }
   return (
-    <Page tabs={tabs}>
-      <div className="report-page">
-      {/* on paper: the report's name (the tabs aren't printed), 145 item 30 */}
-      <div className="print-only print-title"><h1>{t('nav.reports')} · {t(`rep.tab.${tab}`)}</h1>
-        {/* reports of how things stand now say as of when (151, review 90) */}
-        {['aging', 'inventory', 'service'].includes(tab) && <div>{t('u151.st.perDate', { date: fmtDate(shopToday(timezone), lang) })}</div>}
-      </div>
+    <Page>
+      <div className="sidepage">
+      <nav className="sidelist no-print" aria-label={t('nav.reports')} ref={nav}>
+        {GROUPS.map(([g, list]) => {
+          const mine = list.filter((x) => shown.includes(x))
+          return mine.length > 0 && (
+            <React.Fragment key={g}>
+              <div className="sidelist-head">{t(`m162.rep.${g}`)}</div>
+              {mine.map((x) => <button key={x} type="button" className={x === tab ? 'on' : ''} aria-current={x === tab ? 'page' : undefined} onClick={() => navigate(`/reports/${x}`)}>{t(`rep.tab.${x}`)}</button>)}
+            </React.Fragment>
+          )
+        })}
+      </nav>
+      {/* reports of how things stand now say as of when (151, review 90) */}
+      <ReportSheet name={t(`rep.tab.${tab}`)} asOf={['aging', 'inventory', 'service'].includes(tab)} by={tab !== 'rekap'}>
       {tab === 'sales' && <SalesReport />}
       {tab === 'aging' && <AgingReport />}
       {tab === 'payments' && <PaymentsReport />}
       {tab === 'rekap' && <PrintRekap embedded />}
       {NEEDS_OPS.includes(tab) && !can('view_ops_reports') ? (
         <Card><Empty icon="lock" title={t('rep.opsTitle')}>{t('rep.opsText')}</Empty></Card>
-      ) : (NEEDS_COSTS.includes(tab) && !can('view_costs')) || (NEEDS_BUYING.includes(tab) && !buying) || (OWNER_ONLY.includes(tab) && !ownerAdmin) ? (
-        <Card><Empty icon="lock" title={t('rep.costsTitle')}>{OWNER_ONLY.includes(tab) ? t('u151.close.ownerOnly') : t('rep.costsText')}</Empty></Card>
+      ) : (NEEDS_COSTS.includes(tab) && !can('view_costs')) || (NEEDS_BUYING.includes(tab) && !buying) ? (
+        <Card><Empty icon="lock" title={t('rep.costsTitle')}>{t('rep.costsText')}</Empty></Card>
       ) : (
         <>
           {tab === 'profit' && <ProfitReport />}
@@ -80,12 +95,26 @@ export default function ReportsArea() {
           {tab === 'stock' && <StockReport />}
           {tab === 'purchases' && <PurchasesReport />}
           {tab === 'repeats' && <RepeatsReport />}
-          {tab === 'close' && <CloseReport />}
         </>
       )}
-      {tab !== 'rekap' && <div className="print-only"><PrintedBy lang={lang} timezone={timezone} /></div>}
+      </ReportSheet>
       </div>
     </Page>
+  )
+}
+
+// A report as it prints: its name on top (the menu isn't printed; 145, item 30) and who printed it below.
+export function ReportSheet({ name, asOf, by = true, children }) {
+  const { t, lang } = useT()
+  const { timezone } = useShop()
+  return (
+    <div className="report-page">
+      <div className="print-only print-title"><h1>{t('nav.reports')} · {name}</h1>
+        {asOf && <div>{t('u151.st.perDate', { date: fmtDate(shopToday(timezone), lang) })}</div>}
+      </div>
+      {children}
+      {by && <div className="print-only"><PrintedBy lang={lang} timezone={timezone} /></div>}
+    </div>
   )
 }
 

@@ -1,7 +1,8 @@
 import React from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Page } from '../../components/Layout'
-import { Notice, SubTabs } from '../../components/ui'
+import { Notice } from '../../components/ui'
+import AreaTabs from '../../components/AreaTabs'
 import { useAuth } from '../../context/AuthContext'
 import { useT } from '../../lib/i18n'
 import { errorText } from '../../lib/supabase'
@@ -12,12 +13,12 @@ import PurchaseOrdersTab from './PurchaseOrdersTab'
 import PoPage from './PoPage'
 import ReturnsTab from './ReturnsTab'
 import CoresTab from './CoresTab'
-import BillsTab from './BillsTab'
-import PtBillsTab from './PtBillsTab'
 import DrumsTab from './DrumsTab'
-import SuppliesTab from './SuppliesTab'
+import SuppliersTab from '../catalog/SuppliersTab'
+import { useCatalogData } from '../catalog/useCatalogData'
 
-export const INVENTORY_TABS = ['stock', 'purchase-orders', 'returns', 'cores', 'bills', 'pt-bills', 'drums', 'supplies']
+// Part & stok (162): the bills moved to Keuangan, the suppliers came from Katalog
+export const INVENTORY_TABS = ['stock', 'purchase-orders', 'returns', 'cores', 'drums', 'suppliers']
 
 // /inventory → Stock, /inventory/<tab>, /inventory/purchase-orders/<id>
 export function parseInventoryPath(pathname) {
@@ -27,21 +28,38 @@ export function parseInventoryPath(pathname) {
 }
 
 export default function InventoryArea() {
+  const location = useLocation()
+  const { tab, id } = parseInventoryPath(location.pathname)
+  return tab === 'suppliers' ? <Suppliers id={id} /> : <Inventory tab={tab} id={id} />
+}
+
+// Suppliers are kept with the catalog's data
+function Suppliers({ id }) {
   const { t } = useT()
   const navigate = useNavigate()
-  const location = useLocation()
+  const { can } = useAuth()
+  const { data, error, reload } = useCatalogData()
+  return (
+    <Page tabs={<AreaTabs area="parts" />}>
+      {error && <Notice kind="err" style={{ marginBottom: 12 }}>{t('cat.loadFailed', { error: errorText(error, t) })}</Notice>}
+      {!data ? <div className="muted">{t('common.loading')}</div>
+        : <SuppliersTab tab="suppliers" data={data} id={id} canEdit={can('edit_catalog') && !error} showCost={can('view_costs')} canAdjust={can('adjust_stock')} reload={reload} go={(path) => navigate(path)} />}
+    </Page>
+  )
+}
+
+function Inventory({ tab, id }) {
+  const { t } = useT()
+  const navigate = useNavigate()
   const { can } = useAuth()
   // Supplier money (PO costs, bills, returns and cores) is shown to people who see costs or pay supplier bills (the
   // Cashier); catalog costs only to people who see costs. The database blanks the rest either way.
   const showCost = can('view_costs')
   const showSupplierMoney = showCost || can('pay_supplier_bills')
-  const { tab: asked, id } = parseInventoryPath(location.pathname)
-  const tabs = INVENTORY_TABS.filter((x) => !['bills', 'pt-bills', 'supplies'].includes(x) || showSupplierMoney)
-  const tab = tabs.includes(asked) ? asked : 'stock'
   const { data, error, reload } = useInventoryData()
   const go = (path) => navigate(path)
 
-  const tabBar = <SubTabs tabs={tabs.map((x) => ({ value: x, label: t(`inv.tab.${x}`) }))} active={tab} onChange={(x) => go(`/inventory/${x}`)} />
+  const tabBar = <AreaTabs area="parts" />
   if (!data) return <Page tabs={tabBar}><div className="muted">{error ? errorText(error, t) : t('common.loading')}</div></Page>
 
   // After a partial load failure, changes are paused so nothing is worked out from rows that didn't load.
@@ -51,10 +69,7 @@ export default function InventoryArea() {
   if (tab === 'purchase-orders') body = id ? <PoPage key={id} id={id} {...props} /> : <PurchaseOrdersTab {...props} />
   else if (tab === 'returns') body = <ReturnsTab {...props} />
   else if (tab === 'cores') body = <CoresTab {...props} />
-  else if (tab === 'bills') body = <BillsTab {...props} />
-  else if (tab === 'pt-bills') body = <PtBillsTab {...props} />
   else if (tab === 'drums') body = <DrumsTab {...props} />
-  else if (tab === 'supplies') body = <SuppliesTab {...props} />
   else body = id ? <StockCard key={id} id={id} /> : <StockTab {...props} showCost={showCost} />
 
   return (

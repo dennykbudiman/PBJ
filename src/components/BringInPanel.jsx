@@ -112,7 +112,7 @@ export default function BringInPanel() {
                     </div>
                     <div className="bringin-act">
                       {r.in_shop ? <Link className="small" to={`/jobs/${r.in_shop.id}`}>{t('u156.inShop', { n: jobNo(r.in_shop.job_number) })}</Link>
-                        : r.appointment ? <Link className="small" to={`/calendar?v=day&d=${shopParts(r.appointment.start_time, timezone).date}`}>{t('u156.bookedOn', { when: fmtDate(r.appointment.start_time, lang, timezone) })}</Link>
+                        : r.appointment ? <Link className="small" to={`/work/calendar?v=day&d=${shopParts(r.appointment.start_time, timezone).date}`}>{t('u156.bookedOn', { when: fmtDate(r.appointment.start_time, lang, timezone) })}</Link>
                         : <Button size="sm" onClick={() => setBooking(r)} aria-label={t('u156.bookPlate', { plate: r.plate })}>{t('u156.book')}</Button>}
                     </div>
                   </div>

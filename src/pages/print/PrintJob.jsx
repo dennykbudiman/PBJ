@@ -2,6 +2,8 @@ import React, { useLayoutEffect, useRef, useState } from 'react'
 import { usePageTitle } from '../../lib/branding'
 import PrintedBy from '../../components/PrintedBy'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { useAuth } from '../../context/AuthContext'
+import { jobListPath } from '../../lib/nav'
 import { useShop } from '../../context/ShopContext'
 import { useT, translate } from '../../lib/i18n'
 import { errorText } from '../../lib/supabase'
@@ -22,6 +24,7 @@ export default function PrintJob() {
   const id = location.pathname.split('/').filter(Boolean)[2]
   const params = new URLSearchParams(location.search)
   const { t: tUi } = useT()
+  const { isFleet } = useAuth()
   const { settings, logoUrl, timezone } = useShop()
   const { job, error, missing } = useJobData(id)
   const staff = useStaff()
@@ -42,7 +45,7 @@ export default function PrintJob() {
     if (ready) ready.then(run, run); else run()
     return () => { gone = true }
   })
-  if (missing) return <div className="print-msg">{tUi('job.notFound')} · <Link to="/customers/repair-orders">{tUi('job.backToList')}</Link></div>
+  if (missing) return <div className="print-msg">{tUi('job.notFound')} · <Link to={jobListPath(isFleet)}>{tUi('job.backToList')}</Link></div>
   if (!job || !settings) return <div className="print-msg">{error ? errorText(error, tUi) : tUi('common.loading')}</div>
 
   const ro = job.ro

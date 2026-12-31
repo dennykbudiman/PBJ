@@ -137,7 +137,7 @@ function NewPoModal({ open, onClose, data, onDone }) {
     <Modal open={open} title={t('inv.po.newTitle')} onClose={onClose}
       footer={<><Button onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" loading={busy} onClick={save}>{t('inv.po.create')}</Button></>}>
       {fail && <Notice kind="err" style={{ marginBottom: 10 }}>{fail}</Notice>}
-      {sups.length === 0 ? <Notice kind="warn">{t('inv.po.noSuppliers')} <Link to="/catalog/suppliers/new">{t('inv.po.addSupplier')}</Link></Notice> : (
+      {sups.length === 0 ? <Notice kind="warn">{t('inv.po.noSuppliers')} <Link to="/inventory/suppliers/new">{t('inv.po.addSupplier')}</Link></Notice> : (
         <>
           <Select label={t('inv.col.supplier')} value={f.supplier_id} onChange={(e) => pickSup(e.target.value)} error={err.supplier_id}
             options={[{ value: '', label: t('inv.order.chooseSupplier') }, ...sups.map((s) => ({ value: s.id, label: s.name }))]} />

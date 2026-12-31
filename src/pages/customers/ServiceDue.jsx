@@ -21,7 +21,7 @@ import AppointmentModal from '../calendar/AppointmentModal'
 export default function ServiceDueList() {
   const { t, lang } = useT()
   const navigate = useNavigate()
-  const { can } = useAuth()
+  const { can, isFleet } = useAuth()
   const { settings, timezone } = useShop()
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
@@ -111,7 +111,7 @@ export default function ServiceDueList() {
       </div>
       {error && <Notice kind="err" style={{ marginBottom: 12 }}>{errorText(error, t)}</Notice>}
       {!data ? <div className="muted">{t('common.loading')}</div> : rows.length === 0 ? (
-        <div className="card"><Empty icon="clock" title={data.schedules.length ? t('sch.nothingDue') : t('sch.noSchedules')}>{data.schedules.length ? t('sch.nothingDueText') : t('sch.noSchedulesText')}</Empty></div>
+        <div className="card"><Empty icon="clock" title={data.schedules.length ? t('sch.nothingDue') : t('sch.noSchedules')}>{data.schedules.length ? t('sch.nothingDueText') : t(isFleet ? 'sch.noSchedulesText' : 'm162.noSchedulesText')}</Empty></div>
       ) : (
         <div className="table">
           <table>
@@ -136,7 +136,7 @@ export default function ServiceDueList() {
                     <td className="num">
                       <div className="row" style={{ gap: 6, justifyContent: 'flex-end' }}>
                         {here ? <Link className="small" to={`/jobs/${here.id}`}>{t('u151.inShop', { n: here.job_number })}</Link>
-                          : booked ? <Link className="small" to={`/calendar?v=day&d=${shopParts(booked.start_time, timezone).date}`}>{t('sch.booked', { when: fmtDate(booked.start_time, lang, timezone) })}</Link>
+                          : booked ? <Link className="small" to={`/work/calendar?v=day&d=${shopParts(booked.start_time, timezone).date}`}>{t('sch.booked', { when: fmtDate(booked.start_time, lang, timezone) })}</Link>
                           : canJob && <Button size="sm" onClick={() => setBooking({ s, v })}>{t('board.book')}</Button>}
                         {canJob && !here && <Button size="sm" variant="primary" onClick={() => navigate(`/jobs/new?vehicle=${v.id}&schedule=${s.id}`)}>{t('sch.startJob')}</Button>}
                       </div>

@@ -199,7 +199,7 @@ export default function PoPage({ id, data, reload, go, canEdit, canPay, showCost
           {/* shop supplies (154): shared over the books each month, on Inventaris → Bahan bengkel */}
           {showCost && lines.some((l) => l.supplies && Number(l.qty_cancelled) < Number(l.qty_ordered)) && (
             <Notice kind="info" style={{ marginTop: 12 }}>{t('u154.poNotice')}{' '}
-              <Link to={`/inventory/supplies?month=${(lines.find((l) => l.supplies && l.delivered_at)?.delivered_at || today).slice(0, 7)}`}>{t('u154.poNoticeLink')}</Link>
+              <Link to={`/finance/supplies?month=${(lines.find((l) => l.supplies && l.delivered_at)?.delivered_at || today).slice(0, 7)}`}>{t('u154.poNoticeLink')}</Link>
             </Notice>
           )}
         </section>

@@ -25,7 +25,7 @@ export const u143En = {
   'u143.kmUnreadableNeedWhy': 'Say why the km can\'t be read.', 'u143.kmUnreadableShown': 'Km can\'t be read: {why}',
   'u143.kmUnreadableHint': 'The job can then be invoiced without a km; the invoice prints "Odometer: can\'t be read". Entering a km clears this.',
   'u143.nextInvoice': 'Job number + version, e.g. {no}',
-  'db:That book isn\'t one of this PT\'s books (Pembukuan of its companies)': 'That book isn\'t one of this PT\'s books. Choose one of the books its companies use (Customers → company → Book).',
+  'db:That book isn\'t one of this PT\'s books (Pembukuan of its companies)': 'That book isn\'t one of this PT\'s books. Choose one of the books its companies use (Fleet → Companies → company → Book).',
   'db:Enter the km in before invoicing': 'Enter the km in before invoicing (or tick "Km can\'t be read").',
   'db:Say why the km can\'t be read': 'Say why the km can\'t be read.',
 }
@@ -55,7 +55,7 @@ export const u143Id = {
   'u143.kmUnreadableNeedWhy': 'Isi alasan km tidak bisa dibaca.', 'u143.kmUnreadableShown': 'Km tidak terbaca: {why}',
   'u143.kmUnreadableHint': 'Pekerjaan lalu bisa di-invoice tanpa km; invoice menulis "Odometer: tidak terbaca". Mengisi km menghapus centang ini.',
   'u143.nextInvoice': 'Nomor pekerjaan + versi, mis. {no}',
-  'db:That book isn\'t one of this PT\'s books (Pembukuan of its companies)': 'Pembukuan itu bukan milik PT ini. Pilih salah satu pembukuan yang dipakai perusahaannya (Pelanggan → perusahaan → Pembukuan).',
+  'db:That book isn\'t one of this PT\'s books (Pembukuan of its companies)': 'Pembukuan itu bukan milik PT ini. Pilih salah satu pembukuan yang dipakai perusahaannya (Armada → Perusahaan → perusahaannya → Pembukuan).',
   'db:Enter the km in before invoicing': 'Isi km masuk sebelum membuat invoice (atau centang "Km tidak terbaca").',
   'db:Say why the km can\'t be read': 'Isi alasan km tidak bisa dibaca.',
 }

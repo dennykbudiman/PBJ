@@ -14,7 +14,7 @@ export default function SuppliersTab({ data, id, canEdit, reload, go }) {
   const [q, setQ] = useState('')
   const [type, setType] = useState('all')
   const [status, setStatus] = useState('active')
-  const base = '/catalog/suppliers'
+  const base = '/inventory/suppliers'
 
   const rows = useMemo(() => {
     const needle = q.trim().toLowerCase()

@@ -12,10 +12,12 @@ import DiscountsTab from './DiscountsTab'
 import InspectionsTab from './InspectionsTab'
 import ChecklistsTab from './ChecklistsTab'
 import CategoriesTab from './CategoriesTab'
-import SuppliersTab from './SuppliersTab'
 import PartWordsTab from './PartWordsTab'
 
-export const CATALOG_TABS = ['labor', 'parts', 'fees', 'discounts', 'flat-rate', 'bundles', 'inspections', 'checklists', 'categories', 'suppliers', 'names']
+// 162: the everyday lists have a tab each; the ones that are set up once (kategori, nama part, daftar periksa) share "Data master".
+// The suppliers are under Part & stok.
+export const CATALOG_TABS = ['parts', 'labor', 'bundles', 'flat-rate', 'fees', 'discounts', 'inspections', 'categories', 'names', 'checklists']
+const MASTER = ['categories', 'names', 'checklists']
 
 // /catalog → Parts, /catalog/<tab>, /catalog/<tab>/<id>, /catalog/<tab>/new
 export function parseCatalogPath(pathname) {
@@ -34,7 +36,9 @@ export default function CatalogArea() {
   const { data, error, reload } = useCatalogData()
   const go = (path) => navigate(path)
 
-  const tabs = <SubTabs tabs={CATALOG_TABS.map((x) => ({ value: x, label: t(`cat.tab.${x}`) }))} active={tab} onChange={(x) => go(`/catalog/${x}`)} />
+  const master = MASTER.includes(tab)
+  const tabs = <SubTabs tabs={[...CATALOG_TABS.filter((x) => !MASTER.includes(x)).map((x) => ({ value: x, label: t(`cat.tab.${x}`) })), { value: 'master', label: t('m162.tab.master') }]}
+    active={master ? 'master' : tab} onChange={(x) => go(`/catalog/${x === 'master' ? MASTER[0] : x}`)} />
   if (!data) return <Page tabs={tabs}><div className="muted">{t('common.loading')}</div></Page>
 
   // After a partial load failure, editing is paused so child lists aren't saved over rows that didn't load.
@@ -46,12 +50,16 @@ export default function CatalogArea() {
   else if (tab === 'inspections') body = <InspectionsTab {...props} />
   else if (tab === 'checklists') body = <ChecklistsTab {...props} />
   else if (tab === 'categories') body = <CategoriesTab {...props} />
-  else if (tab === 'names') body = <PartWordsTab />
-  else body = <SuppliersTab {...props} />
+  else body = <PartWordsTab />
 
   return (
     <Page tabs={tabs}>
       {error && <Notice kind="err" style={{ marginBottom: 12 }}>{t('cat.loadFailed', { error: errorText(error, t) })}</Notice>}
+      {master && (
+        <div className="seg" role="group" aria-label={t('m162.tab.master')} style={{ marginBottom: 14 }}>
+          {MASTER.map((x) => <button key={x} type="button" className={`seg-btn ${tab === x ? 'on' : ''}`} aria-pressed={tab === x} onClick={() => go(`/catalog/${x}`)}>{t(`cat.tab.${x}`)}</button>)}
+        </div>
+      )}
       {body}
     </Page>
   )

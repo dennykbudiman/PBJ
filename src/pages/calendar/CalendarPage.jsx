@@ -71,7 +71,7 @@ export default function CalendarPage() {
   const [modal, setModal] = useState(null) // { appointment } | { defaults }
   const loads = useRef(0)
 
-  const go = (v, d) => navigate(`/calendar?v=${v}&d=${d}`, { replace: true })
+  const go = (v, d) => navigate(`/work/calendar?v=${v}&d=${d}`, { replace: true })
 
   useEffect(() => {
     Promise.all([
@@ -174,7 +174,7 @@ export default function CalendarPage() {
     <main className="content cal-page">
       <PageHead title={t('nav.calendar')} sub={t('cal.sub')}
         actions={<>
-          <Link className="btn" to="/board"><Icon name="layout-kanban" size={15} />{t('nav.board')}</Link>
+          <Link className="btn" to="/work/board"><Icon name="layout-kanban" size={15} />{t('nav.board')}</Link>
           {canEdit && <Button variant="primary" icon="plus" onClick={() => setModal({ defaults: {} })}>{t('cal.newAppt')}</Button>}
         </>} />
       <div className="filterbar cal-bar">
