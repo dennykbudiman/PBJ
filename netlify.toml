@@ -23,6 +23,8 @@
 [context.branch-deploy.environment]
   VITE_SUPABASE_URL = "https://wuwabhwvnzhlcctxwpda.supabase.co"
   VITE_SUPABASE_ANON_KEY = "sb_publishable_-_zjjaw1WoAoLOFVy6MsZQ_JYmVpITy"
+  # QR stickers printed on the test copy open the test copy, not the live app (164)
+  VITE_PUBLIC_APP_URL = "https://axle-v2--pulaubarumotor.netlify.app"
 
 # The same safety headers as the self-hosted setup (deploy/self-host/web/Caddyfile).
 [[headers]]
