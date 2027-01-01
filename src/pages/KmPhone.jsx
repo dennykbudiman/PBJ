@@ -3,10 +3,14 @@ import { Button, Notice } from '../components/ui'
 import { useShop } from '../context/ShopContext'
 import { translate } from '../lib/i18n'
 import { compressNota } from '../lib/nota'
+import { phoneCode, photoTakenAt } from '../lib/photo'
+import PhotoViewer from '../components/PhotoViewer'
 
 // 158: the page behind the QR stuck in each truck's cab. No sign-in: the token in the address lets a driver send km
 // readings for that one truck (photo of the odometer, km, name), nothing else. It shows the plate, the truck and its
 // last km; never the company or money. The rules (lower km refused, a big rise asked again) are the database's.
+// 164: also sent: a random code this browser keeps (a km from another phone is marked for the shop) and when the photo
+// was taken, if the photo says so. A paused QR says so.
 const FN = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/km-upload`
 const KEY = import.meta.env.VITE_SUPABASE_ANON_KEY
 
@@ -28,6 +32,7 @@ export default function KmPhone() {
   const [fail, setFail] = useState(null)
   const [ask, setAsk] = useState(null)         // NEEDS_CONFIRM answer: { rise, last_km, days }
   const [done, setDone] = useState(null)       // { km, flagged }
+  const [big, setBig] = useState(false)        // the photo over the whole screen
   const cam = useRef(null)
 
   useEffect(() => {
@@ -35,7 +40,7 @@ export default function KmPhone() {
     fetch(`${FN}?t=${encodeURIComponent(token)}`, { headers: { apikey: KEY } })
       .then(async (r) => {
         const b = await r.json().catch(() => ({}))
-        if (!r.ok) return setInfo({ code: r.status === 410 ? 'INVALID' : 'FAILED' })
+        if (!r.ok) return setInfo({ code: r.status === 410 ? 'INVALID' : b.code === 'PAUSED' ? 'PAUSED' : 'FAILED' })
         setInfo(b)
         // the name typed last time on this phone, else the truck's driver
         let saved = ''
@@ -59,12 +64,16 @@ export default function KmPhone() {
     if (!name.trim()) return setFail(t('u158.phone.needName'))
     setBusy(true)
     try {
+      const taken = await photoTakenAt(shot.file)   // before it is made smaller
       const { blob, ext } = await compressNota(shot.file)
+      const phone = phoneCode()
       const form = new FormData()
       form.set('t', token)
       form.set('km', kmValue)
       form.set('driver', name.trim())
       if (confirm) form.set('confirm', '1')
+      if (phone) form.set('phone', phone)
+      if (taken) form.set('taken', taken)
       form.set('file', blob, `odometer.${ext}`)
       const r = await fetch(FN, { method: 'POST', body: form, headers: { apikey: KEY } })
       const body = await r.json().catch(() => ({}))
@@ -99,7 +108,7 @@ export default function KmPhone() {
       <div className="nota-phone-bar">{shopName ? `${shopName} · ` : ''}{t('u158.phone.title')}</div>
       <div style={{ padding: 16 }}>
         {!info ? <div className="muted">{t('common.loading')}</div> : info.code ? (
-          <Notice kind="warn">{t(`u158.phone.err.${['NETWORK', 'FAILED'].includes(info.code) ? info.code : 'INVALID'}`)}</Notice>
+          <Notice kind="warn">{t(`u158.phone.err.${['NETWORK', 'FAILED', 'PAUSED'].includes(info.code) ? info.code : 'INVALID'}`)}</Notice>
         ) : (
           <>
             <div className="card" style={{ marginBottom: 12 }}>
@@ -122,12 +131,13 @@ export default function KmPhone() {
                 <div className="fieldlabel" style={{ marginBottom: 6 }}>{t('u158.phone.photo')}</div>
                 {shot ? (
                   <div className="km-phone-shot">
-                    <img src={shot.url} alt={t('u158.phone.photo')} />
+                    <button type="button" className="photo-open" onClick={() => setBig(true)} aria-label={t('p164.open')}><img src={shot.url} alt={t('u158.phone.photo')} /></button>
                     <button type="button" className="btn sm" onClick={() => cam.current?.click()} disabled={busy}>📷 {t('u158.phone.retake')}</button>
                   </div>
                 ) : (
                   <Button className="nota-phone-big" onClick={() => cam.current?.click()}>📷 {t('u158.phone.take')}</Button>
                 )}
+                {big && shot && <PhotoViewer t={t} url={shot.url} title={t('u158.phone.photo')} onClose={() => setBig(false)} />}
                 <input ref={cam} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { pick(e.target.files?.[0]); e.target.value = '' }} />
                 <label className="field" style={{ marginTop: 14, display: 'block' }}>
                   <span className="fieldlabel">{t('u158.phone.km')}</span>

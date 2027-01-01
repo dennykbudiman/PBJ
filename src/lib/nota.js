@@ -1,5 +1,6 @@
 // Item 62 (update 154b): the supplier's nota photo when receiving parts.
 import { supabase } from './supabase'
+import { photoTakenAt } from './photo'
 
 export const NOTA_BUCKET = 'attachments'
 export const NOTA_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf']
@@ -41,12 +42,13 @@ function loadImage(file) {
 
 // One page from this computer: into the nota's folder, then recorded (the file is removed again if that fails)
 export async function addNotaPage(notaId, file) {
+  const taken = await photoTakenAt(file)   // 164: before it is made smaller
   const { blob, mime, ext } = await compressNota(file)
   if (blob.size > 5 * 1024 * 1024) throw new Error('NOTA_TOO_BIG')
   const path = `notas/${notaId}/${crypto.randomUUID()}.${ext}`
   const up = await supabase.storage.from(NOTA_BUCKET).upload(path, blob, { contentType: mime, upsert: false })
   if (up.error) throw up.error
-  const { error } = await supabase.rpc('nota_page_add', { p_nota: notaId, p_path: path, p_mime: mime, p_bytes: blob.size })
+  const { error } = await supabase.rpc('nota_page_add', { p_nota: notaId, p_path: path, p_mime: mime, p_bytes: blob.size, p_taken: taken })
   if (error) { await supabase.storage.from(NOTA_BUCKET).remove([path]); throw error }
 }
 

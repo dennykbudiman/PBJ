@@ -119,6 +119,15 @@ export default function ServicesTab({ job, cat, staff, editable, workEditable, s
     return () => { live = false }
   }, [fresh, ro.vehicle_id, ro.id])
 
+  // 164: does this job count as the truck's oil change? null: nothing to say. Asked again after each change to the job.
+  const [oil, setOil] = useState(null)
+  useEffect(() => {
+    if (isFleet || ro.order_status !== 'estimate') { setOil(null); return undefined }
+    let live = true
+    supabase.rpc('oil_change_hint', { p_ro: ro.id }).then(({ data }) => { if (live) setOil(data || null) })
+    return () => { live = false }
+  }, [job]) // eslint-disable-line react-hooks/exhaustive-deps
+
   async function addBlank() {
     const name = newName.trim()
     if (!name) return
@@ -128,6 +137,7 @@ export default function ServicesTab({ job, cat, staff, editable, workEditable, s
 
   return (
     <div>
+      {(oil === 'will' || oil === 'no_oil') && <div className="muted small" style={{ marginBottom: 10 }}>{t(`p164.oil.${oil}`)}</div>}
       {editable && (
         <div className="row wrap" style={{ gap: 8, marginBottom: 14 }}>
           <div style={{ flex: '1 1 280px' }}>

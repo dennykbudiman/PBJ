@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { Badge, Button, useConfirm, useToast } from './ui'
 import { useAuth } from '../context/AuthContext'
 import { useOwnerAdmin } from './Paperwork'
+import PhotoViewer from './PhotoViewer'
 import { useShop } from '../context/ShopContext'
 import { useT } from '../lib/i18n'
 import { supabase, errorText } from '../lib/supabase'
@@ -16,16 +17,38 @@ export async function kmPhotoUrl(path) {
   if (error) throw error
   return data.signedUrl
 }
-export function KmPhotoLink({ path, label }) {
+// 164: "Difoto 1 Jan 2027, 14.05", or that it isn't known
+export function PhotoTaken({ at }) {
+  const { t, lang } = useT()
+  const { timezone } = useShop()
+  return <span>{at ? t('p164.taken', { when: fmtDateTime(at, lang, timezone) }) : t('p164.takenNone')}</span>
+}
+// The photo opens over the page, with zoom (164)
+export function KmPhotoLink({ path, label, title, taken }) {
   const { t } = useT()
   const toast = useToast()
+  const [url, setUrl] = useState(undefined)   // undefined closed · null loading
+  async function open() {
+    setUrl(null)
+    try { const u = await kmPhotoUrl(path); setUrl((x) => (x === undefined ? x : u)) } catch (e) { setUrl(undefined); toast(errorText(e, t), 'err') }
+  }
   return (
-    <button type="button" className="linkbtn small" onClick={async () => {
-      // open the tab first (a phone/tablet blocks a window opened after the wait), then point it at the photo
-      const w = window.open('', '_blank')
-      try { const url = await kmPhotoUrl(path); if (w) w.location.href = url; else window.location.href = url }
-      catch (e) { if (w) w.close(); toast(errorText(e, t), 'err') }
-    }}>{label || t('u158.hist.photo')}</button>
+    <>
+      <button type="button" className="linkbtn small" onClick={open}>{label || t('u158.hist.photo')}</button>
+      {url !== undefined && <PhotoViewer t={t} url={url} title={title || t('u158.hist.photo')} onClose={() => setUrl(undefined)}
+        caption={taken !== undefined ? <PhotoTaken at={taken} /> : null} />}
+    </>
+  )
+}
+// Why a km is to be looked at (164: another phone, an old photo; 158: a big rise)
+export function KmMarks({ reading: r }) {
+  const { t } = useT()
+  return (
+    <>
+      {r.flagged && <> <Badge color="amber">{t('p164.mark.rise')}</Badge></>}
+      {r.new_phone && <span title={t('p164.mark.phoneHint')}> <Badge color="amber">{t('p164.mark.phone')}</Badge></span>}
+      {r.old_photo && <span title={t('p164.mark.photoHint')}> <Badge color="amber">{t('p164.mark.photo')}</Badge></span>}
+    </>
   )
 }
 
@@ -49,8 +72,8 @@ export function KmCheckButtons({ reading, onDone }) {
   )
 }
 
-// 158: on the vehicle page, the km the drivers sent with the truck's QR (newest first), with the photo, the check,
-// and Print QR / New QR.
+// 158: on the vehicle page, the km the drivers sent with the truck's QR (newest first), with the photo and the check.
+// 164: and the QR itself: make, print, pause, resume; new QR and delete for Pemilik/Admin.
 export default function KmReadings({ vehicle, onChanged }) {
   const { t, lang } = useT()
   const { timezone } = useShop()
@@ -61,17 +84,38 @@ export default function KmReadings({ vehicle, onChanged }) {
   const [confirm, confirmEl] = useConfirm()
   const [rows, setRows] = useState(null)
   const [all, setAll] = useState(false)
+  const [qr, setQr] = useState(undefined)   // undefined loading · null none · { paused_at, paused_by }
+  const [busy, setBusy] = useState(false)
   const canCheck = can('edit_jobs')
   const hasQr = vehicle.status === 'active' && !['DA0001', 'DA9999SP'].includes(String(vehicle.plate || '').replace(/\s/g, '').toUpperCase())
 
   const load = useCallback(async () => {
     const { data, error } = await supabase.from('vehicle_km_readings')
-      .select('id, km, prev_km, prev_at, driver_name, read_at, photo_path, flagged, check_status, checked_at')
+      .select('id, km, prev_km, prev_at, driver_name, read_at, photo_path, flagged, check_status, checked_at, new_phone, old_photo, taken_at')
       .eq('vehicle_id', vehicle.id).order('read_at', { ascending: false }).order('id').limit(200)
     if (error) toast(errorText(error, t), 'err')
     setRows(data || [])
   }, [vehicle.id]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setRows(null); setAll(false); load() }, [load])
+  const loadQr = useCallback(async () => {
+    if (!canCheck || !hasQr) return
+    const { data, error } = await supabase.rpc('km_qr_list', { p_vehicle: vehicle.id })
+    if (error) toast(errorText(error, t), 'err')
+    setQr(data?.[0] || null)
+  }, [vehicle.id, canCheck, hasQr]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setQr(undefined); loadQr() }, [loadQr])
+  async function doQr(fn, args, done) {
+    setBusy(true)
+    const { error } = await supabase.rpc(fn, args)
+    if (error) toast(errorText(error, t), 'err')
+    else toast(t(done))
+    await loadQr()
+    setBusy(false)
+  }
+  async function deleteQr() {
+    if (!await confirm({ title: t('p164.qr.deleteTitle', { plate: vehicle.plate }), text: t('p164.qr.deleteText'), yes: t('p164.qr.deleteYes'), danger: true })) return
+    doQr('km_qr_delete', { p_vehicle: vehicle.id }, 'p164.qr.deleted')
+  }
 
   async function newQr() {
     if (!await confirm({ title: t('u158.hist.newQr'), text: t('u158.hist.newQrConfirm', { plate: vehicle.plate }), yes: t('u158.hist.newQrYes'), danger: true })) return
@@ -87,10 +131,24 @@ export default function KmReadings({ vehicle, onChanged }) {
       {confirmEl}
       <div className="row wrap" style={{ gap: 6 }}>
         <div className="sectionlabel" style={{ margin: 0 }}>{t('u158.hist.title')}</div>
-        <div className="spacer" />
-        {canCheck && hasQr && <Button size="sm" icon="print" onClick={() => navigate(`/print/km-qr?vehicle=${vehicle.id}`)}>{t('u158.hist.printQr')}</Button>}
-        {ownerAdmin && hasQr && <Button size="sm" onClick={newQr}>{t('u158.hist.newQr')}</Button>}
       </div>
+      {canCheck && hasQr && qr !== undefined && (
+        <div className="row wrap kmqr-state">
+          {!qr ? <Badge color="gray">{t('p164.qr.none')}</Badge> : qr.paused_at
+            ? <Badge color="amber">{qr.paused_by ? t('p164.qr.offBy', { when: fmtDateTime(qr.paused_at, lang, timezone), who: qr.paused_by }) : t('p164.qr.off', { when: fmtDateTime(qr.paused_at, lang, timezone) })}</Badge>
+            : <Badge color="green">{t('p164.qr.on')}</Badge>}
+          <div className="spacer" />
+          {!qr ? <Button size="sm" variant="primary" disabled={busy} onClick={() => doQr('km_qr_add', { p_vehicles: [vehicle.id] }, 'p164.qr.made')}>{t('p164.qr.make')}</Button> : (
+            <>
+              <Button size="sm" icon="print" onClick={() => navigate(`/print/km-qr?vehicle=${vehicle.id}`)}>{t('u158.hist.printQr')}</Button>
+              {qr.paused_at ? <Button size="sm" variant="primary" disabled={busy} onClick={() => doQr('km_qr_pause', { p_vehicle: vehicle.id, p_on: false }, 'p164.qr.resumed')}>{t('p164.qr.resume')}</Button>
+                : <Button size="sm" disabled={busy} onClick={() => doQr('km_qr_pause', { p_vehicle: vehicle.id, p_on: true }, 'p164.qr.paused')}>{t('p164.qr.pause')}</Button>}
+              {ownerAdmin && <Button size="sm" disabled={busy} onClick={newQr}>{t('u158.hist.newQr')}</Button>}
+              {ownerAdmin && <Button size="sm" variant="danger" disabled={busy} onClick={deleteQr}>{t('p164.qr.delete')}</Button>}
+            </>
+          )}
+        </div>
+      )}
       {!hasQr && canCheck && <div className="hint" style={{ marginTop: 4 }}>{t('u158.hist.noQr')}</div>}
       {rows === null ? <div className="muted small" style={{ padding: '8px 0' }}>{t('common.loading')}</div>
         : rows.length === 0 ? <div className="muted small" style={{ padding: '8px 0' }}>{t('u158.hist.none')}</div> : (
@@ -102,10 +160,11 @@ export default function KmReadings({ vehicle, onChanged }) {
                   <b>{km(r.km)}</b>
                   {r.prev_km != null && <span className="muted small"> · {t('u158.hist.rise', { km: num(r.km - r.prev_km), prev: km(r.prev_km) })}</span>}
                   <span className="small"> · {r.driver_name}</span>
-                  {' '}<KmPhotoLink path={r.photo_path} />
+                  {' '}<KmPhotoLink path={r.photo_path} title={`${vehicle.plate} · ${km(r.km)}`} taken={r.taken_at} />
                   {r.check_status === 'wrong' ? <> <Badge color="gray">{t('u158.hist.wrong')}</Badge></>
-                    : r.flagged && !r.check_status ? <> <Badge color="amber">{t('u158.hist.flag')}</Badge></>
-                    : r.flagged && r.check_status === 'ok' ? <> <Badge color="green">{t('u158.hist.ok')}</Badge></> : null}
+                    : !r.check_status ? <KmMarks reading={r} />
+                    : r.flagged || r.new_phone || r.old_photo ? <> <Badge color="green">{t('u158.hist.ok')}</Badge></> : null}
+                  <span className="muted small kmrow-taken"><PhotoTaken at={r.taken_at} /></span>
                 </span>
                 {/* any reading can be marked Salah (Benar only matters for flagged ones) */}
                 {canCheck && <KmCheckButtons reading={r} onDone={() => { load(); onChanged?.() }} />}

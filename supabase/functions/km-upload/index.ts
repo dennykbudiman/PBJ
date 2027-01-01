@@ -1,10 +1,13 @@
-// Supabase Edge Function: km-upload (Axle v2, update 158) — the page behind the QR stuck in each truck's cab.
+// Supabase Edge Function: km-upload (Axle v2, updates 158 and 164) — the page behind the QR stuck in each truck's cab.
 //
 // No sign-in: the QR carries the truck's permanent token (made by the shop, km_qr_list; a new one from Pemilik/Admin
 // replaces it). With it, a driver can only send a km reading for that one truck. Nothing else can be read or changed:
 //   GET  ?t=<token>                         → plate, truck, last km and when, the truck's driver (no company, no money)
 //   POST form t, km, driver, confirm, file  → one reading: photo of the odometer (JPEG, PNG or WebP, up to 8 MB,
 //                                             checked by its first bytes), the km, the driver's name
+//        and, if the phone has them (164): phone (a random code kept in that phone's browser; only its hash is stored,
+//        to mark a km from another phone), taken (when the photo was taken, read from the photo itself)
+// A QR paused by the shop answers PAUSED (423) until it is resumed (164).
 // The rules are the database's (km_qr_check / km_qr_submit): a km below the truck's last km is refused; the same km
 // again within 6 hours isn't saved twice; a rise of more than the shop's km per day asks the driver to confirm (code
 // NEEDS_CONFIRM, sent again with confirm=1, then flagged for the advisor); at most 10 readings per truck per day.
@@ -42,7 +45,12 @@ function sniff(b: Uint8Array): { mime: string; ext: string } | null {
 const tokenOk = (t: unknown): t is string => typeof t === 'string' && /^[A-Za-z0-9_=-]{20,80}$/.test(t)
 // the database's own errors are never shown; only whether the QR still works
 const failed = (e: { message?: string } | null) => /KM_TOKEN_INVALID/.test(e?.message || '') ? json({ code: 'INVALID' }, 410)
-  : json({ code: 'FAILED' }, 500)
+  : /KM_TOKEN_PAUSED/.test(e?.message || '') ? json({ code: 'PAUSED' }, 423) : json({ code: 'FAILED' }, 500)
+// a time sent by the phone, or null (the database checks that it can be true)
+const timeOf = (v: unknown) => {
+  const d = typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(v) ? new Date(v) : null
+  return d && !Number.isNaN(d.getTime()) ? d.toISOString() : null
+}
 // a refusal from the rules (KM_LOWER, NEEDS_CONFIRM, TOO_MANY, ...): what the driver needs to see, nothing more
 const refused = (j: Record<string, unknown>) => json({
   code: j.code, last_km: j.last_km ?? null, from_km: j.from_km ?? null, rise: j.rise ?? null, days: j.days ?? null, last_at: j.last_at ?? null,
@@ -71,6 +79,9 @@ Deno.serve(async (req) => {
     const driver = String(form?.get('driver') ?? '').trim()
     if (!driver || driver.length > 120) return json({ code: 'NAME_REQUIRED' }, 400)
     const confirm = String(form?.get('confirm') ?? '') === '1'
+    const phoneText = String(form?.get('phone') ?? '')
+    const phone = /^[A-Za-z0-9_-]{16,80}$/.test(phoneText) ? phoneText : null
+    const taken = timeOf(form?.get('taken'))
     const file = form?.get('file')
     if (!(file instanceof File)) return json({ code: 'PHOTO_REQUIRED' }, 400)
     if (file.size > MAX_BYTES) return json({ code: 'TOO_BIG' }, 413)
@@ -86,6 +97,7 @@ Deno.serve(async (req) => {
     if (up.error) return json({ code: 'FAILED' }, 500)
     const { data, error } = await admin.rpc('km_qr_submit', {
       p_token: t, p_km: km, p_driver: driver, p_path: path, p_mime: kind.mime, p_bytes: bytes.length, p_confirm: confirm,
+      p_phone: phone, p_taken: taken,
     })
     if (error || !data?.ok) {
       await admin.storage.from('attachments').remove([path])

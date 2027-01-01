@@ -3,6 +3,8 @@ import { Button, Notice } from '../components/ui'
 import { useShop } from '../context/ShopContext'
 import { translate } from '../lib/i18n'
 import { compressNota } from '../lib/nota'
+import { photoTakenAt } from '../lib/photo'
+import PhotoViewer from '../components/PhotoViewer'
 
 // Item 62 (update 154b): the phone page behind the QR in "Terima part". No sign-in: the token in the address lets this
 // page add photos to ONE nota for 15 minutes, nothing else. It shows the PO number and the supplier, never prices.
@@ -22,6 +24,7 @@ export default function NotaPhone() {
   const [busy, setBusy] = useState(null)      // { i, n }
   const [sent, setSent] = useState(0)
   const [fail, setFail] = useState(null)
+  const [big, setBig] = useState(null)        // the photo over the whole screen (164)
   const cam = useRef(null)
   const gallery = useRef(null)
 
@@ -44,9 +47,11 @@ export default function NotaPhone() {
     for (let i = 0; i < shots.length; i++) {
       setBusy({ i: i + 1, n: shots.length })
       try {
+        const taken = await photoTakenAt(shots[i].file)   // 164: before it is made smaller
         const { blob, ext } = await compressNota(shots[i].file)
         const form = new FormData()
         form.set('t', token)
+        if (taken) form.set('taken', taken)
         form.set('file', blob, `nota.${ext}`)
         const r = await fetch(FN, { method: 'POST', body: form, headers: { apikey: KEY } })
         const body = await r.json().catch(() => ({}))
@@ -94,13 +99,14 @@ export default function NotaPhone() {
               <div className="nota-phone-shots">
                 {shots.map((s, i) => (
                   <div key={i} className="nota-phone-shot">
-                    {s.url ? <img src={s.url} alt="" /> : <span className="small">PDF</span>}
+                    {s.url ? <img src={s.url} alt={t('p164.open')} role="button" tabIndex={0} onClick={() => setBig(s.url)} onKeyDown={(e) => { if (e.key === 'Enter') setBig(s.url) }} /> : <span className="small">PDF</span>}
                     {!busy && <button type="button" onClick={() => drop(i)} aria-label={t('u62.removePage')}>×</button>}
                   </div>
                 ))}
                 {!busy && shots.length < 10 && <button type="button" className="btn nota-phone-more" onClick={() => cam.current?.click()}>+ {t('u62.phone.morePage')}</button>}
               </div>
             )}
+            {big && <PhotoViewer t={t} url={big} title={t('u62.page')} onClose={() => setBig(null)} />}
             {shots.length > 0 ? (
               <Button variant="primary" className="nota-phone-big" loading={!!busy} onClick={send}>
                 {busy ? t('u62.phone.sending', { i: busy.i, n: busy.n }) : t('u62.phone.send', { n: shots.length })}

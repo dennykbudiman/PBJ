@@ -105,7 +105,7 @@ export default function TanyaClaude() {
   useEffect(() => {
     if (!open) return undefined
     // Escape closes the panel, unless a dialog is open on top of the page
-    const key = (e) => { if (e.key === 'Escape' && !document.querySelector('.overlay')) close() }
+    const key = (e) => { if (e.key === 'Escape' && !document.querySelector('.overlay, .photoview')) close() }
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
   }, [open])

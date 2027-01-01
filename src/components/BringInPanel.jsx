@@ -102,7 +102,7 @@ export default function BringInPanel() {
                       <span className="muted small"> {[vehicleName(r), r.km != null ? km(r.km) : null].filter(Boolean).join(' · ')}</span>
                       <div className="small muted">
                         {[
-                          r.last_day ? t('u156.lastJob', { date: fmtDate(r.last_day, lang), n: num(r.days_since) }) : t('u156.neverJob'),
+                          r.last_day ? t(r.last_source === 'preapp' ? 'p164.lastOil' : 'u156.lastJob', { date: fmtDate(r.last_day, lang), n: num(r.days_since) }) : t('u156.neverJob'),
                           r.why === 'km' && r.km_since != null ? t('u158.panel.byKm', { km: num(r.km_since) }) : null,
                           r.reading ? t('u158.panel.reading', { km: km(r.reading.km), when: fmtDate(r.reading.at, lang, timezone) }) + (r.reading.to_check ? ` (${t('u158.panel.toCheck')})` : '') : null,
                           r.schedule ? `${t('u156.byPlan', { name: r.schedule.name })} (${t('u156.duePoint', { what: [r.schedule.due_km != null ? km(r.schedule.due_km) : null, r.schedule.due_date ? fmtDate(r.schedule.due_date, lang) : null].filter(Boolean).join(' / ') })})` : null,

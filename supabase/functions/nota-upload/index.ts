@@ -4,7 +4,8 @@
 // token is bound to ONE nota being made, lasts 15 minutes, closes when the parts are received, and can only add
 // pages to that nota. Nothing else can be read or changed with it:
 //   GET  ?t=<token>          → the PO number, the supplier and how many pages are there (no prices)
-//   POST form t=<token>, file → one page (JPEG, PNG, WebP or PDF, up to 5 MB, checked by its first bytes)
+//   POST form t=<token>, file → one page (JPEG, PNG, WebP or PDF, up to 5 MB, checked by its first bytes); and taken,
+//                               when the photo was taken, if the photo says so (164)
 // The page is stored in the private bucket "attachments" under notas/<nota>/<page>.<ext> with the service role, and
 // recorded by nota_token_add_page, which checks the token again (and the 10-page limit).
 // Deploy with the platform JWT check off (--no-verify-jwt): the token is the check.
@@ -35,6 +36,11 @@ function sniff(b: Uint8Array): { mime: string; ext: string } | null {
   if (b.length >= 12 && b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 && b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50) return { mime: 'image/webp', ext: 'webp' }
   if (b.length >= 5 && b[0] === 0x25 && b[1] === 0x50 && b[2] === 0x44 && b[3] === 0x46 && b[4] === 0x2d) return { mime: 'application/pdf', ext: 'pdf' }
   return null
+}
+// a time sent by the phone, or null (the database checks that it can be true)
+const timeOf = (v: unknown) => {
+  const d = typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(v) ? new Date(v) : null
+  return d && !Number.isNaN(d.getTime()) ? d.toISOString() : null
 }
 const tokenOk = (t: unknown): t is string => typeof t === 'string' && /^[A-Za-z0-9_=-]{20,80}$/.test(t)
 // the database's own errors are never shown; only whether the token still works
@@ -69,7 +75,7 @@ Deno.serve(async (req) => {
     const path = `notas/${info.nota_id}/${crypto.randomUUID()}.${kind.ext}`
     const up = await admin.storage.from('attachments').upload(path, bytes, { contentType: kind.mime, upsert: false })
     if (up.error) return json({ code: 'FAILED' }, 500)
-    const { error } = await admin.rpc('nota_token_add_page', { p_token: t, p_path: path, p_mime: kind.mime, p_bytes: bytes.length })
+    const { error } = await admin.rpc('nota_token_add_page', { p_token: t, p_path: path, p_mime: kind.mime, p_bytes: bytes.length, p_taken: timeOf(form?.get('taken')) })
     if (error) {
       await admin.storage.from('attachments').remove([path])
       return failed(error)

@@ -168,8 +168,7 @@ export function Notice({ kind = 'info', children, style }) {
 
 // Open modals, newest last: Escape closes only the one on top (e.g. a confirm over a form).
 const modalStack = []
-export function Modal({ open, title, onClose, children, footer, wide }) {
-  const { t } = useT()
+export function useEscape(open, onClose) {
   const me = useRef({})
   const closeRef = useRef(onClose)
   closeRef.current = onClose
@@ -185,6 +184,10 @@ export function Modal({ open, title, onClose, children, footer, wide }) {
       if (i >= 0) modalStack.splice(i, 1)
     }
   }, [open])
+}
+export function Modal({ open, title, onClose, children, footer, wide }) {
+  const { t } = useT()
+  useEscape(open, onClose)
   if (!open) return null
   return (
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose?.()}>

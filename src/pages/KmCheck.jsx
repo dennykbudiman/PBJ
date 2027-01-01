@@ -2,14 +2,15 @@ import React, { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Page } from '../components/Layout'
 import { Empty, Notice, PageHead } from '../components/ui'
-import { KmCheckButtons, KmPhotoLink } from '../components/KmReadings'
+import { KmCheckButtons, KmMarks, KmPhotoLink, PhotoTaken } from '../components/KmReadings'
 import { useAuth } from '../context/AuthContext'
 import { useShop } from '../context/ShopContext'
 import { useT } from '../lib/i18n'
 import { supabase, errorText } from '../lib/supabase'
 import { fmtDateTime, km, num } from '../lib/format'
 
-// /km-check (158): the big km rises drivers confirmed on the QR page, for the advisor to look at the photo.
+// /km-check (158): the big km rises drivers confirmed on the QR page, for the advisor to look at the photo; 164: also km
+// from another phone and with an old photo.
 // Right keeps the km; Wrong takes the truck back to its highest other km.
 export default function KmCheck() {
   const { t, lang } = useT()
@@ -50,10 +51,13 @@ export default function KmCheck() {
                 <Link className="rowlink" to={`/customers/vehicles/${r.vehicle_id}`}><b>{r.plate}</b></Link>
                 <span> {km(r.km)}</span>
                 {r.prev_km != null && <span className="muted small"> · {t('u158.hist.rise', { km: num(r.km - r.prev_km), prev: km(r.prev_km) })}</span>}
-                <div className="small muted">{fmtDateTime(r.read_at, lang, timezone)} · {r.driver}</div>
+                <KmMarks reading={r} />
+                <div className="small muted">{fmtDateTime(r.read_at, lang, timezone)} · {r.driver} · <PhotoTaken at={r.taken_at} /></div>
+                {r.new_phone && <div className="small muted">{t('p164.mark.phoneHint')}</div>}
+                {r.old_photo && <div className="small muted">{t('p164.mark.photoHint')}</div>}
               </div>
               <div className="bringin-act row" style={{ gap: 8 }}>
-                <KmPhotoLink path={r.photo_path} />
+                <KmPhotoLink path={r.photo_path} title={`${r.plate} · ${km(r.km)}`} taken={r.taken_at} />
                 {can('edit_jobs') && <KmCheckButtons reading={r} onDone={() => setN((x) => x + 1)} />}
               </div>
             </div>

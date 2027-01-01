@@ -1190,22 +1190,36 @@ tr.short-row td { font-style: italic; }
 .kmqr-steps { font-size: 10.5px; }
 .kmqr-co { font-size: 10px; color: #444; margin-top: 3px; }
 .kmqr-shop { font-size: 10px; color: #444; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kmqr-state { gap: 6px; margin: 6px 0 2px; align-items: center; }
+.kmrow-taken { display: block; }
+.kmqr-note { padding: 8px 16px 0; align-items: center; }
+.kmqr-contactform { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+.kmqr-contactform .input { width: 200px; max-width: 100%; }
+.kmqr-card { position: relative; }
+.kmqr-paused { position: absolute; top: 6px; right: 6px; }
+/* 164: who to call; a long name is cut short, the number never is */
+.kmqr-contact { font-size: 11.5px; font-weight: 700; margin-top: 3px; }
+.kmqr-who, .kmqr-phone { white-space: nowrap; }
+.kmqr-who { overflow: hidden; text-overflow: ellipsis; }
+.kmqr-phone { font-weight: 800; }
+/* 164: the paper is the one picked in the print window (size: auto), and the stickers keep their size: as many as fit
+   go on a row and a page, a sticker never breaks over two pages. Small: 12 on A4, F4 and Letter, 6 on A5. Large: 6 and 2. */
 @media print {
-  @page kmqr { size: A4 portrait; margin: 10mm; }
+  @page kmqr { size: auto; margin: 8mm; @bottom-right { content: none; } }
   .kmqr-print { page: kmqr; }
-  .kmqr-sheet { grid-template-columns: repeat(3, 1fr); gap: 6mm; padding: 0; }
-  .kmqr-card { height: 64mm; padding: 2.5mm 2mm; }
+  .kmqr-sheet, .kmqr-sheet.kmqr-big { display: block; padding: 0; font-size: 0; line-height: 0; text-align: left; orphans: 1; widows: 1; }
+  .kmqr-card { display: inline-block; vertical-align: top; box-sizing: border-box; width: 59mm; max-width: 100%; height: 62mm; margin: 0 4mm 2.5mm 0; padding: 1.6mm 1.5mm; border-width: 1px; }
   .kmqr-plate { font-size: 18pt; line-height: 1.1; }
-  .kmqr-scan { font-size: 9.5pt; }
-  .kmqr-card img { width: 36mm; height: 36mm; margin: 1.5mm auto; }
-  .kmqr-steps, .kmqr-co, .kmqr-shop { font-size: 7.5pt; line-height: 1.25; }
-  /* 159: 6 large stickers to an A4 page (2 × 3) */
-  .kmqr-sheet.kmqr-big { grid-template-columns: repeat(2, 1fr); gap: 6mm; }
-  .kmqr-big .kmqr-card { height: 86mm; padding: 3mm 3mm; }
+  .kmqr-scan { font-size: 9.5pt; line-height: 1.2; margin-top: .3mm; }
+  .kmqr-card img { width: 31mm; height: 31mm; margin: .8mm auto; }
+  .kmqr-steps, .kmqr-co, .kmqr-shop { font-size: 7.5pt; line-height: 1.25; margin-top: 0; }
+  .kmqr-contact { font-size: 8.5pt; line-height: 1.25; margin-top: .3mm; }
+  .kmqr-big .kmqr-card { width: 88mm; height: 84mm; padding: 2.5mm 3mm; }
   .kmqr-big .kmqr-plate { font-size: 24pt; line-height: 1.1; }
   .kmqr-big .kmqr-scan { font-size: 12pt; }
-  .kmqr-big .kmqr-card img { width: 50mm; height: 50mm; margin: 1.5mm auto; }
+  .kmqr-big .kmqr-card img { width: 44mm; height: 44mm; margin: 1.2mm auto; }
   .kmqr-big .kmqr-steps, .kmqr-big .kmqr-co, .kmqr-big .kmqr-shop { font-size: 9pt; line-height: 1.3; }
+  .kmqr-big .kmqr-contact { font-size: 11pt; line-height: 1.3; }
 }
 /* 159: large stickers on screen (print sizes are in the print block above); picking trucks on Pelanggan → Kendaraan */
 @media screen {
@@ -1214,6 +1228,7 @@ tr.short-row td { font-style: italic; }
   .kmqr-big .kmqr-scan { font-size: 16px; }
   .kmqr-big .kmqr-card img { width: 230px; height: 230px; }
   .kmqr-big .kmqr-steps, .kmqr-big .kmqr-co, .kmqr-big .kmqr-shop { font-size: 12px; }
+  .kmqr-big .kmqr-contact { font-size: 14px; }
 }
 .kmqr-pickbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 10px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card, #fff); position: sticky; top: 0; z-index: 2; }
 .kmqr-pickcol { width: 34px; text-align: center; }
@@ -1353,3 +1368,21 @@ tr.short-row td { font-style: italic; }
   .cashbook .cash-check .notice { font-size: 10.5px; margin-top: 4px !important; padding: 5px 8px; border: 1px solid #999; border-radius: 6px; }
   .cashbook .cash-check .small { font-size: 9.5px; color: #444; margin-top: 4px !important; }
 }
+
+/* ---------- Update 164: a picture over the whole screen, with zoom (components/PhotoViewer.jsx) ---------- */
+.photoview { position: fixed; inset: 0; z-index: 200; display: flex; flex-direction: column; background: rgba(12,14,17,.96); color: #f3f4f6; }
+.photoview-bar { display: flex; align-items: center; gap: 10px; flex: none; padding: 8px 12px; padding-top: max(8px, env(safe-area-inset-top)); min-height: 52px; }
+.photoview-foot { padding-top: 8px; padding-bottom: max(8px, env(safe-area-inset-bottom)); justify-content: space-between; }
+.photoview-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.photoview-link { color: #cfd6df; font-size: 12.5px; white-space: nowrap; }
+.photoview-cap { min-width: 0; font-size: 13px; color: #cfd6df; }
+.photoview-zoom { display: flex; gap: 6px; flex: none; }
+.photoview-btn { min-width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid rgba(255,255,255,.25); border-radius: 10px; background: rgba(255,255,255,.08); color: #fff; font: inherit; font-size: 20px; cursor: pointer; }
+.photoview-btn:disabled { opacity: .4; cursor: default; }
+.photoview-pct { font-size: 13px; min-width: 62px; font-variant-numeric: tabular-nums; }
+.photoview-stage { flex: 1 1 0; min-height: 0; overflow: hidden; display: flex; align-items: center; justify-content: center; touch-action: none; user-select: none; -webkit-user-select: none; cursor: zoom-in; }
+.photoview-stage.big { cursor: grab; }
+.photoview-stage img { display: block; max-width: 100%; max-height: 100%; -webkit-user-drag: none; -webkit-touch-callout: none; }
+.photo-open { display: block; padding: 0; border: 0; background: none; cursor: zoom-in; line-height: 0; }
+.nota-phone-shot img[role="button"] { cursor: zoom-in; }
+@media print { .photoview { display: none !important; } }

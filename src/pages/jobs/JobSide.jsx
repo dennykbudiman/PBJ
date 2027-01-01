@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { Badge, Button, Modal, Select, useConfirm, useToast } from '../../components/ui'
 import Icon from '../../components/Icon'
+import PhotoViewer from '../../components/PhotoViewer'
 import { useT } from '../../lib/i18n'
 import { useShop } from '../../context/ShopContext'
 import { useAuth } from '../../context/AuthContext'
@@ -345,6 +346,7 @@ export function AttachmentsCard({ job, canGeneral, canSlip, run }) {
   const [confirm, confirmEl] = useConfirm()
   const input = React.useRef(null)
   const [kind, setKind] = React.useState('general')
+  const [view, setView] = React.useState(null)   // 164: the picture open over the page { name, url }
   const [busy, setBusy] = React.useState(false)
   const ro = job.ro
   const list = job.attachments || []
@@ -376,6 +378,13 @@ export function AttachmentsCard({ job, canGeneral, canSlip, run }) {
     return ok
   }
   async function open(a) {
+    // 164: a picture opens over the page, with zoom; a PDF in a new tab as before
+    if (/\.(jpe?g|png|webp)$/i.test(a.file_path)) {
+      setView({ id: a.id, name: a.file_name, url: null })
+      const { data, error } = await supabase.storage.from('attachments').createSignedUrl(a.file_path, 600)
+      if (error || !data?.signedUrl) { setView(null); return toast(errorText(error || { message: 'not found' }, t), 'err') }
+      return setView((x) => (x?.id === a.id ? { ...x, url: data.signedUrl } : x))
+    }
     // The new tab is opened during the click (browsers block tabs opened later), then sent to the file's address.
     const win = window.open('', '_blank')
     const { data, error } = await supabase.storage.from('attachments').createSignedUrl(a.file_path, 300)
@@ -418,6 +427,7 @@ export function AttachmentsCard({ job, canGeneral, canSlip, run }) {
       {canSlip && <div className="hint">{t('job.slipsHint')}</div>}
       <input ref={input} type="file" accept={FILE_TYPES.join(',')} style={{ display: 'none' }} onChange={upload} data-testid="file-input" />
       {confirmEl}
+      {view && <PhotoViewer t={t} url={view.url} title={view.name} onClose={() => setView(null)} />}
     </section>
   )
 }
