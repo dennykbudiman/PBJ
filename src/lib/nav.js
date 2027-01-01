@@ -31,6 +31,7 @@ export const AREAS = [
   { key: 'parts', label: 'm162.parts', icon: 'packages', tabs: [
     { path: '/inventory/stock', key: 'inv.tab.stock' },
     { path: '/inventory/purchase-orders', key: 'inv.tab.purchase-orders' },
+    { path: '/inventory/count', key: 'm166.tab', when: (a) => a.can('manage_inventory') },
     { path: '/inventory/returns', key: 'inv.tab.returns' },
     { path: '/inventory/cores', key: 'inv.tab.cores' },
     { path: '/inventory/drums', key: 'inv.tab.drums' },

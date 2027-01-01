@@ -210,7 +210,7 @@ export function ScheduleForm({ open, schedule, vehicle, onClose, onSaved }) {
         <Select fieldClass="span2" label={t('sch.bundle')} value={f.template_id} onChange={pickTemplate} hint={t('sch.bundleHint')}
           options={[{ value: '', label: t('sch.noBundle') }, ...templates.filter((x) => x.active || x.id === f.template_id).map((x) => ({ value: x.id, label: x.name }))]} />
         <Input fieldClass="span2" label={t('sch.name')} value={f.name} onChange={set('name')} error={errors.name} maxLength={120} placeholder={t('sch.nameHint')} />
-        <Input label={t('sch.everyKm')} value={f.interval_km} onChange={set('interval_km')} inputMode="numeric" suffix="km" error={errors.interval_km} placeholder="10.000" />
+        <Input label={t('sch.everyKm')} value={f.interval_km} onChange={set('interval_km')} inputMode="numeric" suffix="km" error={errors.interval_km} placeholder="5.000" />
         <Input label={t('sch.everyMonths')} value={f.interval_months} onChange={set('interval_months')} inputMode="numeric" error={errors.interval_months} placeholder="6" />
         <Input label={t('sch.lastDoneKm')} value={f.last_done_km} onChange={set('last_done_km')} inputMode="numeric" suffix="km" error={errors.last_done_km} />
         <Input type="date" label={t('sch.lastDoneDate')} value={f.last_done_date} onChange={set('last_done_date')} max={shopToday(timezone)} error={errors.last_done_date} />

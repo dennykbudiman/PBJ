@@ -62,7 +62,7 @@ export default function BringInPanel() {
     <section className="bringin" aria-labelledby="bringin-h">
       <h2 className="dash-h" id="bringin-h">{t('u156.title')}{total ? <span className="muted small"> · {num(total)}</span> : null}</h2>
       <div className="row wrap" style={{ gap: 8, marginBottom: 8, alignItems: 'baseline' }}>
-        <div className="small muted" style={{ flex: '1 1 320px' }}>{t('u156.sub')}</div>
+        <div className="small muted" style={{ flex: '1 1 320px' }}>{t('u156.sub', { every: num(d.every_km ?? 5000), soon: num(d.soon_km ?? (d.every_km ?? 5000) - 1000) })}</div>
         {/* 158: the QR stickers for the trucks' cabs */}
         <Link className="small" to="/print/km-qr">{t('u158.panel.printQr')}</Link>
       </div>

@@ -1386,3 +1386,32 @@ tr.short-row td { font-style: italic; }
 .photo-open { display: block; padding: 0; border: 0; background: none; cursor: zoom-in; line-height: 0; }
 .nota-phone-shot img[role="button"] { cursor: zoom-in; }
 @media print { .photoview { display: none !important; } }
+
+/* 166: the weekly count of shop supplies */
+.cntuse-row { display: grid; grid-template-columns: minmax(150px, 2fr) repeat(4, minmax(0, 1fr)); gap: 10px; align-items: baseline; padding: 7px 0; }
+.cntuse-item { border-top: 1px solid var(--line-soft); }
+.cntuse-name { min-width: 0; }
+.cntlist .trow { flex-wrap: wrap; }
+.cntlist { border-top: 1px solid var(--line-soft); padding: 5px 0; }
+.cntlist-body { padding: 2px 0 8px; line-height: 1.6; }
+.cntform { max-width: 760px; }
+.cntform-day { max-width: 220px; margin-bottom: 12px; }
+.cntform-row { display: flex; align-items: flex-start; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line-soft); flex-wrap: wrap; }
+.cntform-item { flex: 1 1 200px; min-width: 0; }
+.cntform-row .field { width: 160px; margin: 0; }
+.cntform-over { color: var(--red); }
+.cntrows { display: flex; gap: 10px; align-items: flex-end; margin-bottom: 8px; }
+.cntrows .field { margin: 0; flex: 1 1 0; min-width: 0; }
+.cntrows .field + .field { flex: 0 0 150px; }
+.cntrows > .linkbtn { padding-bottom: 9px; }
+@media (max-width: 640px) {
+  .cntuse-row.cntuse-head { display: none; }
+  .cntuse-row { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+  .cntuse-row > span { flex: 1 1 calc(50% - 12px); min-width: 0; }
+  .cntuse-row > .cntuse-name { flex-basis: 100%; }
+  .cntuse-row > [data-l]::before { content: attr(data-l); display: block; font-size: 11px; color: var(--muted); }
+  .cntform-item { flex-basis: 100%; }
+  .cntform-row .field { flex: 1 1 130px; width: auto; }
+  .cntrows { flex-wrap: wrap; gap: 8px; }
+  .cntrows .field + .field { flex-basis: 110px; }
+}

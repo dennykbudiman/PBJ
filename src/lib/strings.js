@@ -38,6 +38,7 @@ import { u162En, u162Id } from './strings-update162.js'
 import { u163En, u163Id } from './strings-update163.js'
 import { u164En, u164Id } from './strings-update164.js'
 import { u165En, u165Id } from './strings-update165.js'
+import { u166En, u166Id } from './strings-update166.js'
 
 const base = {
   en: {
@@ -293,6 +294,6 @@ const base = {
 }
 
 export const dict = {
-  en: { ...base.en, ...customersEn, ...catalogEn, ...jobsEn, ...boardEn, ...schedulesEn, ...inventoryEn, ...reportsEn, ...goliveEn, ...historyEn, ...fleetEn, ...loginsEn, ...u136En, ...u138En, ...u139En, ...tanyaEn, ...u141En, ...u142En, ...u143En, ...u144En, ...u145En, ...u146En, ...u147En, ...u148En, ...u149En, ...u150En, ...u151En, ...u152En, ...u153En, ...u154En, ...u154bEn, ...u155En, ...u156En, ...u158En, ...u159En, ...u160En, ...u162En, ...u163En, ...u164En, ...u165En },
-  id: { ...base.id, ...customersId, ...catalogId, ...jobsId, ...boardId, ...schedulesId, ...inventoryId, ...reportsId, ...goliveId, ...historyId, ...fleetId, ...loginsId, ...u136Id, ...u138Id, ...u139Id, ...tanyaId, ...u141Id, ...u142Id, ...u143Id, ...u144Id, ...u145Id, ...u146Id, ...u147Id, ...u148Id, ...u149Id, ...u150Id, ...u151Id, ...u152Id, ...u153Id, ...u154Id, ...u154bId, ...u155Id, ...u156Id, ...u158Id, ...u159Id, ...u160Id, ...u162Id, ...u163Id, ...u164Id, ...u165Id },
+  en: { ...base.en, ...customersEn, ...catalogEn, ...jobsEn, ...boardEn, ...schedulesEn, ...inventoryEn, ...reportsEn, ...goliveEn, ...historyEn, ...fleetEn, ...loginsEn, ...u136En, ...u138En, ...u139En, ...tanyaEn, ...u141En, ...u142En, ...u143En, ...u144En, ...u145En, ...u146En, ...u147En, ...u148En, ...u149En, ...u150En, ...u151En, ...u152En, ...u153En, ...u154En, ...u154bEn, ...u155En, ...u156En, ...u158En, ...u159En, ...u160En, ...u162En, ...u163En, ...u164En, ...u165En, ...u166En },
+  id: { ...base.id, ...customersId, ...catalogId, ...jobsId, ...boardId, ...schedulesId, ...inventoryId, ...reportsId, ...goliveId, ...historyId, ...fleetId, ...loginsId, ...u136Id, ...u138Id, ...u139Id, ...tanyaId, ...u141Id, ...u142Id, ...u143Id, ...u144Id, ...u145Id, ...u146Id, ...u147Id, ...u148Id, ...u149Id, ...u150Id, ...u151Id, ...u152Id, ...u153Id, ...u154Id, ...u154bId, ...u155Id, ...u156Id, ...u158Id, ...u159Id, ...u160Id, ...u162Id, ...u163Id, ...u164Id, ...u165Id, ...u166Id },
 }

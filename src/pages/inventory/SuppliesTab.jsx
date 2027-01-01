@@ -9,6 +9,7 @@ import { nameKey, payerBookLabel, payerOf, bookOf } from '../../lib/books'
 import { shopToday } from '../../lib/customers'
 import { downloadCsv } from '../../lib/reports'
 import { useT } from '../../lib/i18n'
+import { SupplyRows, readRows, rowsOf } from './SuppliesCount'
 import { supabase, errorText } from '../../lib/supabase'
 import { fmtDate, num, readAmount, rp } from '../../lib/format'
 
@@ -391,7 +392,7 @@ export default function SuppliesTab({ data, canPay }) {
         </>
       )}
       {edit && <PurchaseModal row={edit.row} books={books} suppliers={suppliers} month={month} today={today}
-        onClose={() => setEdit(null)} onSaved={() => { setEdit(null); reload(); toast(t('u152.saved')) }} />}
+        onClose={() => setEdit(null)} onSaved={(later) => { setEdit(null); reload(); toast(t(later ? 'c166.rows.later' : 'u152.saved'), later ? 'err' : undefined) }} />}
       {payFor && <PayModal share={payFor} month={month} today={today} onClose={() => setPayFor(null)} onDone={() => { setPayFor(null); reload(); toast(t('u145.markedPaid')) }} />}
       {picking && <BookPicker options={bookOptions} isOn={(o) => inSel(o.payer, o.book)} onClose={() => setPicking(false)} onPick={(s) => { setSel(s); setPicking(false) }} />}
       {confirmEl}
@@ -417,6 +418,18 @@ function PurchaseModal({ row, books, suppliers, month, today, onClose, onSaved }
   const [fail, setFail] = useState(null)
   const [busy, setBusy] = useState(false)
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e?.target ? e.target.value : e }))
+  // 166: what was in it, for the weekly count (only once there are items to count)
+  const [cnt, setCnt] = useState(null)
+  const [rows, setRows] = useState([])
+  const [after, setAfter] = useState(false)
+  useEffect(() => {
+    let live = true
+    supabase.rpc('supply_line_get', { p_line: row?.id || null }).then(({ data }) => {
+      if (!live || !data?.items?.length) return
+      setCnt(data); setRows(rowsOf(data.rows)); setAfter(!!data.after_count)
+    })
+    return () => { live = false }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const options = [...books]
   if (row && !books.some((b) => bkey(b.payer, b.book) === bkey(row.payer, row.book))) options.push({ payer: row.payer, book: row.book, gone: true })
   const supOptions = suppliers.filter((s) => s.active !== false || s.id === row?.supplier_id)
@@ -430,14 +443,21 @@ function PurchaseModal({ row, books, suppliers, month, today, onClose, onSaved }
     if (f.fronted && !f.by.trim()) e.by = t('u154.errFrontedBy')
     const who = options.find((b) => bkey(b.payer, b.book) === f.who)
     if (!who) e.who = t('u152.errWho')
+    const inside = cnt ? readRows(rows) : []
+    if (!inside) e.rows = t('c166.rows.need')
     setErr(e)
     if (Object.keys(e).length) return
     setBusy(true); setFail(null)
     const args = { p_bought_on: f.date, p_supplier: f.supplier, p_payer: who.payer, p_book: who.book, p_amount: amount, p_name: f.item.trim() || null, p_invoice_no: f.nota.trim() || null, p_fronted_by: f.fronted ? f.by.trim() : null }
-    const { error } = row ? await supabase.rpc('supplies_edit', { p_po: row.po_id, ...args }) : await supabase.rpc('supplies_add', args)
+    const { data, error } = row ? await supabase.rpc('supplies_edit', { p_po: row.po_id, ...args }) : await supabase.rpc('supplies_add', args)
+    if (error) { setBusy(false); return setFail(errorText(error, t)) }
+    let later = false
+    if (cnt && (inside.length || cnt.rows.length)) {
+      const r = await supabase.rpc('supply_line_set', { p_line: row?.id || null, p_po: row ? null : data, p_rows: inside, p_after_count: after && cnt.count_days.includes(f.date) })
+      later = !!r.error
+    }
     setBusy(false)
-    if (error) return setFail(errorText(error, t))
-    onSaved()
+    onSaved(later)
   }
   return (
     <Modal open title={row ? t('u152.editTitle') : t('u152.addTitle')} onClose={onClose}
@@ -457,6 +477,14 @@ function PurchaseModal({ row, books, suppliers, month, today, onClose, onSaved }
       {/* who paid the toko (Denny 1 Dec: usually the driver fronts the money): the PT pays him back (talangan) */}
       <Toggle checked={!!f.fronted} onChange={(v) => setF((x) => ({ ...x, fronted: v }))} label={t('u154.fronted')} />
       {f.fronted && <Input label={t('u154.frontedBy')} value={f.by} onChange={set('by')} maxLength={120} error={err.by} placeholder={t('u154.frontedByPh')} />}
+      {cnt && (
+        <div style={{ marginTop: 12 }}>
+          <div className="sectionlabel">{t('c166.rows.optional')}</div>
+          <SupplyRows items={cnt.items} rows={rows} onChange={setRows} />
+          {err.rows && <div className="fielderr small" style={{ color: 'var(--red)' }}>{err.rows}</div>}
+          {rows.length > 0 && cnt.count_days.includes(f.date) && <div style={{ marginTop: 8 }}><Toggle checked={after} onChange={setAfter} label={t('c166.rows.after')} /></div>}
+        </div>
+      )}
       <div className="hint">{t('u154.formHint')}</div>
     </Modal>
   )

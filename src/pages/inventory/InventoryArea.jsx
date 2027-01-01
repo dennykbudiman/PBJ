@@ -14,11 +14,12 @@ import PoPage from './PoPage'
 import ReturnsTab from './ReturnsTab'
 import CoresTab from './CoresTab'
 import DrumsTab from './DrumsTab'
+import SuppliesCount from './SuppliesCount'
 import SuppliersTab from '../catalog/SuppliersTab'
 import { useCatalogData } from '../catalog/useCatalogData'
 
 // Part & stok (162): the bills moved to Keuangan, the suppliers came from Katalog
-export const INVENTORY_TABS = ['stock', 'purchase-orders', 'returns', 'cores', 'drums', 'suppliers']
+export const INVENTORY_TABS = ['stock', 'purchase-orders', 'count', 'returns', 'cores', 'drums', 'suppliers']
 
 // /inventory → Stock, /inventory/<tab>, /inventory/purchase-orders/<id>
 export function parseInventoryPath(pathname) {
@@ -30,6 +31,7 @@ export function parseInventoryPath(pathname) {
 export default function InventoryArea() {
   const location = useLocation()
   const { tab, id } = parseInventoryPath(location.pathname)
+  if (tab === 'count') return <Page tabs={<AreaTabs area="parts" />}><SuppliesCount /></Page>   // 166: reads its own figures
   return tab === 'suppliers' ? <Suppliers id={id} /> : <Inventory tab={tab} id={id} />
 }
 

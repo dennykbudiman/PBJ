@@ -10,7 +10,8 @@ import TanyaSettings from './TanyaSettings'
 import IncentiveSettings from './IncentiveSettings'
 import Appearance, { themeError } from './Appearance'
 import OpeningHours, { hoursError } from './OpeningHours'
-import { normHours } from '../../lib/hours'
+import { DAYS, normHours } from '../../lib/hours'
+import { countDayName } from '../inventory/SuppliesCount'
 import { applyTheme, DEFAULT_THEME, normTheme } from '../../lib/theme'
 import { useScrollSpy } from '../../lib/useScrollSpy'
 import { supabase, errorText, LOGO_BUCKET } from '../../lib/supabase'
@@ -23,7 +24,7 @@ const ALL_SECTIONS = ['shop', 'appearance', 'language', 'hours', 'numbering', 'f
 
 // shop_settings columns edited on this page, with how each is read from the form.
 const TEXT = ['shop_name', 'legal_name', 'npwp', 'address', 'phone', 'email', 'bank_details', 'terms_id', 'terms_en', 'tax_name']
-const CHOICE = ['pkp_status', 'timezone', 'default_app_language', 'default_print_language', 'shop_supplies_type', 'shop_supplies_base', 'statement_drum_mode']
+const CHOICE = ['pkp_status', 'timezone', 'default_app_language', 'default_print_language', 'shop_supplies_type', 'shop_supplies_base', 'statement_drum_mode', 'supplies_count_day']
 const FLAG = ['shop_supplies_enabled', 'shop_supplies_taxable', 'new_items_taxable', 'auto_approve', 'auto_concern_services', 'auto_workflow']
 const DECIMAL = ['tax_rate', 'default_markup_pct', 'drum_tolerance_pct']
 const MONEY = ['shop_supplies_min', 'shop_supplies_max']
@@ -172,7 +173,7 @@ function LogoPicker({ disabled }) {
 }
 
 export default function Settings() {
-  const { t } = useT()
+  const { t, lang } = useT()
   const toast = useToast()
   const { can, isOwner, roleName } = useAuth()
   const ownerAdmin = roleName === 'Owner' || roleName === 'Admin'   // item 62: Insentif staf & foto nota
@@ -369,6 +370,13 @@ export default function Settings() {
                 <Input label={t('u155.tolerance')} value={form.drum_tolerance_pct} onChange={set('drum_tolerance_pct')} disabled={dis} inputMode="decimal" prefix="±" suffix="%" error={errors.drum_tolerance_pct} />
               </div>
               <div className="hint">{t('u155.toleranceHint')}</div>
+            </>}
+            {/* 166: the day of the weekly count of shop supplies */}
+            {settings.supplies_count_day !== undefined && <>
+              <div className="grid3" style={{ marginTop: 12 }}>
+                <Select label={t('c166.set.day')} value={form.supplies_count_day} onChange={set('supplies_count_day')} disabled={dis} options={DAYS.map((d) => ({ value: d, label: countDayName(d, lang) }))} />
+              </div>
+              <div className="hint">{t('c166.set.hint')}{form.opening_hours?.[form.supplies_count_day]?.open === false && <b> {t('c166.set.closed')}</b>}</div>
             </>}
             <div className="grid3" style={{ marginTop: 12 }}>
               <Input label={t('set138.markup')} value={form.default_markup_pct} onChange={set('default_markup_pct')} disabled={dis} inputMode="decimal" suffix="%" error={errors.default_markup_pct} />

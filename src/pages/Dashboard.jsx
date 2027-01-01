@@ -56,6 +56,18 @@ export default function Dashboard() {
     return () => { live = false }
   }, [books])
 
+  // 166: the weekly count of shop supplies, for the people who keep the stock
+  const [count, setCount] = useState(null)
+  const counts = can('manage_inventory')
+  useEffect(() => {
+    if (!counts) return undefined
+    let live = true
+    supabase.rpc('supply_count_due').then(({ data }) => { if (live) setCount(data || null) })
+    return () => { live = false }
+  }, [counts])
+  const countDue = count && count.items > 0 && !count.done
+  const countWhat = countDue ? (count.late > 0 ? t('c166.dash.late', { date: fmtDate(count.due_on, lang) }) : t('c166.dash.due', { n: count.items })) : ''
+
   useEffect(() => {
     let live = true
     supabase.rpc('dashboard_summary').then(({ data, error: err }) => { if (live) { setD(data); setError(err) } })
@@ -75,6 +87,9 @@ export default function Dashboard() {
       {error && <Notice kind="err" style={{ marginBottom: 12 }}>{errorText(error, t)}</Notice>}
       {/* item 62: "Bonus bulan ini" (the person on the incentive; Pemilik/Admin see everyone on it) */}
       <IncentiveCard ownerAdmin={ownerAdmin} />
+      {countDue && !ownerAdmin && (
+        <Notice kind="warn" style={{ marginBottom: 12 }}>{t(count.late > 0 ? 'c166.dash.bannerLate' : 'c166.dash.bannerDue', { n: count.items, date: fmtDate(count.due_on, lang) })} <Link to="/inventory/count"><b>{t('c166.dash.go')}</b></Link></Notice>
+      )}
       {!d ? !error && <div className="muted">{t('common.loading')}</div> : (
         <>
           <div className="row" style={{ alignItems: 'baseline' }}>
@@ -133,6 +148,9 @@ export default function Dashboard() {
               <Attn to="/work/km-check" icon="truck" label={t('u158.dash')} count={Number(kmCheck.count)} detail={t('u158.dashDetail', { n: kmCheck.count })} />
             )}
             <Attn to="/inventory/stock" icon="packages" label={t('dash.lowStock')} count={Number(d.low_stock)} detail={t('dash.lowStockDetail')} />
+            {count && count.items > 0 && (
+              <Attn to="/inventory/count" icon="clipboard" label={t('c166.dash')} count={countDue ? count.items : 0} detail={countWhat} danger={count.late > 0} />
+            )}
             {d.bills && (can('view_costs') || can('pay_supplier_bills')) && (
               <Attn to="/finance/supplier-bills" icon="wallet" label={t('dash.bills')} count={Number(d.bills.owed) > 0 ? 1 : 0} value={rp(d.bills.owed)}
                 detail={t('dash.billsDetail', { overdue: rp(d.bills.overdue), soon: rp(d.bills.due_7) })} danger={Number(d.bills.overdue) > 0} />
