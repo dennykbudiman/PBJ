@@ -34,10 +34,12 @@ export default function CashBook() {
 
   const load = useCallback(async (m) => {
     const n = ++seq.current
-    const { data, error: err } = await supabase.rpc('cash_book', { p_month: m ? `${m}-01` : null })
+    // 168: with how much of each typed "Bayaran dari PT" has its invoices
+    const [{ data, error: err }, { data: matched }] = await Promise.all([
+      supabase.rpc('cash_book', { p_month: m ? `${m}-01` : null }), supabase.rpc('cash_book_matched', { p_month: m ? `${m}-01` : null })])
     if (n !== seq.current) return
     if (err) setError(err)
-    else { setError(null); setD(data) }
+    else { setError(null); setD({ ...data, matched: matched || {} }) }
   }, [])
   const at = useRef(null)
   at.current = month // (a photo that finishes later reloads the month on screen by then)
@@ -128,6 +130,7 @@ export default function CashBook() {
                     {(l.files || []).length > 0 && <span className="cash-clip" title={t('k162.nPhotos', { n: l.files.length })}> · <Icon name="paperclip" size={12} /> {l.files.length}</span>}
                     {l.source !== 'manual' && <> <Badge color="blue">{t(`k162.from.${l.source}`)}</Badge></>}
                     {l.void_kind && <> <Badge color="red">{t('k162.voided')}</Badge></>}
+                    {!l.void_kind && d.matched[l.id] != null && Number(d.matched[l.id]) < Number(l.amount) && <> <Badge color="amber">{Number(d.matched[l.id]) > 0 ? t('k168.badgePart', { amount: rp(l.amount - d.matched[l.id]) }) : t('k168.badge')}</Badge></>}
                   </div>
                 </td>
                 <td className="num c-in">{l.direction === 'in' ? <span className="cash-amt in">{rp(l.amount)}</span> : ''}</td>
@@ -172,6 +175,8 @@ function describe(l, t) {
   if (l.note || l.source === 'manual') return l.note || ''
   const s = l.src || {}
   if (l.source === 'supplier_payment') return [t('k162.auto.supplier', { name: s.supplier || '—' }), (s.pos || []).map((p) => p.no).join(', ')].filter(Boolean).join(' · ')
+  if (l.source === 'drum_payment') return [t('k168.auto.drum', { name: l.pt || '—' }), s.oil].filter(Boolean).join(' · ')
+  if (l.source === 'reimburse') return [t('k168.auto.driver', { name: s.driver || '—' }), (s.pos || []).map((p) => p.no).join(', ')].filter(Boolean).join(' · ')
   const doc = s.invoice_number != null ? invoiceNo(s.invoice_number) : s.job_number != null ? `#${jobNo(s.job_number)}` : ''
   const key = l.source === 'credit_refund' || s.kind === 'refund' ? 'refund' : s.kind === 'deposit' ? 'deposit' : 'payment'
   return [t(`k162.auto.${key}`, { name: s.company || '—' }), doc].filter(Boolean).join(' · ')
@@ -360,6 +365,7 @@ function LineModal({ line, d, options, onClose, onSaved, onReload }) {
       ) : (
         <LineForm d={d} options={options} line={line} onSaved={onSaved} />
       )}
+      {!line.void_kind && d.matched[line.id] != null && <PaidInvoices line={line} onChanged={onReload} />}
 
       <Field label={t('k162.photos')} className="cash-photos">
         <div className="nota-pages">
@@ -396,6 +402,81 @@ function LineModal({ line, d, options, onClose, onSaved, onReload }) {
         </div>
       )}
     </Modal>
+  )
+}
+
+// 168: which invoices a PT's transfer paid. They are marked as paid from this line, so the money is in the book once.
+function PaidInvoices({ line, onChanged }) {
+  const { t, lang } = useT()
+  const toast = useToast()
+  const [x, setX] = useState(null)
+  const [pick, setPick] = useState(null)   // the ids chosen, while choosing
+  const [error, setError] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const load = useCallback(async () => {
+    const { data, error: err } = await supabase.rpc('cash_pt_invoices', { p_line: line.id })
+    if (err) setError(err); else { setError(null); setX(data) }
+  }, [line.id])
+  useEffect(() => { load() }, [load, line.amount, line.pt])
+  async function run(fn, args, done) {
+    setBusy(true); setError(null)
+    const { error: err } = await supabase.rpc(fn, args)
+    setBusy(false)
+    if (err) { setError(err); return }
+    toast(done); setPick(null); load(); onChanged()
+  }
+  if (!x) return error ? <Notice kind="err" style={{ marginTop: 14 }}>{errorText(error, t)}</Notice> : null
+  const free = Number(x.amount) - Number(x.matched)
+  const chosen = pick ? x.open.filter((r) => pick.has(r.ro_id)) : []
+  const sum = chosen.reduce((a, r) => a + Number(r.balance), 0)
+  const toggle = (id) => setPick((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n })
+  // oldest first, until the money is used up (the last one may be paid in part)
+  const auto = () => { let left = free; const n = new Set(); for (const r of x.open) { if (left <= 0) break; n.add(r.ro_id); left -= Number(r.balance) } setPick(n) }
+  return (
+    <div className="paidinv">
+      <div className="row wrap" style={{ gap: 8 }}>
+        <b>{t('k168.title')}</b>
+        {free > 0 ? <Badge color="amber">{t('k168.left', { amount: rp(free) })}</Badge> : <Badge color="green">{t('k168.done')}</Badge>}
+      </div>
+      {x.mine.length > 0 && (
+        <ul className="acct-list">
+          {x.mine.map((r) => (
+            <li key={r.ro_id}>
+              <span><Link to={`/jobs/${r.ro_id}`}>{r.invoice_number != null ? invoiceNo(r.invoice_number) : `#${jobNo(r.job_number)}`}</Link><div className="small muted">{[r.plate, r.company, Number(r.left) > 0 ? t('k168.partial', { amount: rp(r.left) }) : null].filter(Boolean).join(' · ')}</div></span>
+              <span className="num">{rp(r.amount)}</span>
+              <button type="button" className="linkbtn small" disabled={busy} aria-label={`${t('k168.take')}: ${r.invoice_number != null ? invoiceNo(r.invoice_number) : jobNo(r.job_number)}`}
+                onClick={() => run('cash_pt_unlink', { p_line: line.id, p_ro: r.ro_id }, t('k168.off'))}>{t('k168.take')}</button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {free > 0 && !pick && (
+        <>
+          <p className="small muted" style={{ margin: '6px 0 8px' }}>{t('k168.text')} {t('k168.saveFirst')}</p>
+          {x.open.length ? <Button size="sm" variant="primary" onClick={() => setPick(new Set())}>{t('k168.choose')}</Button> : <div className="small muted">{t(line.pt ? 'k168.none' : 'k168.noneAll')}</div>}
+        </>
+      )}
+      {pick && (
+        <>
+          <button type="button" className="linkbtn small" style={{ margin: '8px 0' }} onClick={auto}>{t('k168.auto')}</button>
+          <div className="paidinv-list">
+            {x.open.map((r) => (
+              <label key={r.ro_id} className="paidinv-row">
+                <input type="checkbox" checked={pick.has(r.ro_id)} onChange={() => toggle(r.ro_id)} />
+                <span><b>{invoiceNo(r.invoice_number)}</b> <span className="small muted">{[fmtDate(r.day, lang), r.plate, r.company].filter(Boolean).join(' · ')}</span></span>
+                <span className="num">{rp(r.balance)}</span>
+              </label>
+            ))}
+          </div>
+          <div className="small" role="status" style={{ marginTop: 8 }}>{t('k168.sum', { sum: rp(sum), free: rp(free) })}{sum > free && <> {t('k168.part', { amount: rp(sum - free) })}</>}</div>
+          <div className="row" style={{ gap: 8, marginTop: 8, justifyContent: 'flex-end' }}>
+            <Button onClick={() => setPick(null)}>{t('common.cancel')}</Button>
+            <Button variant="primary" loading={busy} disabled={!chosen.length} onClick={() => run('cash_pt_link', { p_line: line.id, p_ros: chosen.map((r) => r.ro_id) }, t('k168.saved', { n: chosen.length }))}>{t('k168.save', { n: chosen.length })}</Button>
+          </div>
+        </>
+      )}
+      {error && <Notice kind="err" style={{ marginTop: 10 }}>{errorText(error, t)}</Notice>}
+    </div>
   )
 }
 

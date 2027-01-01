@@ -23,11 +23,13 @@ import PrintedBy from '../../components/PrintedBy'
 import PurchasesReport from './PurchasesReport'
 import RepeatsReport from './RepeatsReport'
 import StockReport from './StockReport'
+import IncomeReport from './IncomeReport'
+import BalanceReport from './BalanceReport'
 
 // 'rekap' (item 43, Nov 12): the service summary per company; every role with view_reports (Kasir too)
 // 162: grouped by what they are about, in a list at the side (a strip on a phone). Tutup bulan is under Keuangan.
 const GROUPS = [
-  ['money', ['sales', 'aging', 'payments', 'profit', 'purchases']],
+  ['money', ['income', 'balance', 'sales', 'aging', 'payments', 'profit', 'purchases']],
   ['shop', ['technicians', 'fleet', 'rekap', 'service', 'repeats']],
   ['stock', ['inventory', 'stock']],
 ]
@@ -38,19 +40,21 @@ const NEEDS_COSTS = ['profit', 'inventory', 'stock']
 const NEEDS_OPS = ['technicians', 'fleet', 'service', 'repeats']
 // 151: Pembelian for those who see costs or pay supplier bills
 const NEEDS_BUYING = ['purchases']
+// 168: the whole money picture, with salaries: the Owner only, as Buku kas
+const NEEDS_OWNER = ['income', 'balance']
 
 // /reports → Sales, /reports/<tab>
 export default function ReportsArea() {
   const { t } = useT()
   const navigate = useNavigate()
   const location = useLocation()
-  const { can } = useAuth()
+  const { can, isOwner } = useAuth()
   const buying = can('view_costs') || can('pay_supplier_bills')
   const part = location.pathname.split('/').filter(Boolean)[1]
   const tab = REPORT_TABS.includes(part) ? part : 'sales'
   // Tabs the role can't open are left out (a link straight to one still explains why).
   const shown = REPORT_TABS.filter((x) => (!NEEDS_OPS.includes(x) || can('view_ops_reports')) && (!NEEDS_COSTS.includes(x) || can('view_costs'))
-    && (!NEEDS_BUYING.includes(x) || buying))
+    && (!NEEDS_BUYING.includes(x) || buying) && (!NEEDS_OWNER.includes(x) || isOwner))
   // On a narrow screen the list is a strip that scrolls sideways: keep the chosen report in view.
   const nav = useRef(null)
   useEffect(() => {
@@ -81,12 +85,16 @@ export default function ReportsArea() {
       {tab === 'aging' && <AgingReport />}
       {tab === 'payments' && <PaymentsReport />}
       {tab === 'rekap' && <PrintRekap embedded />}
-      {NEEDS_OPS.includes(tab) && !can('view_ops_reports') ? (
+      {NEEDS_OWNER.includes(tab) && !isOwner ? (
+        <Card><Empty icon="lock" title={t('f168.ownerTitle')}>{t('f168.ownerOnly')}</Empty></Card>
+      ) : NEEDS_OPS.includes(tab) && !can('view_ops_reports') ? (
         <Card><Empty icon="lock" title={t('rep.opsTitle')}>{t('rep.opsText')}</Empty></Card>
       ) : (NEEDS_COSTS.includes(tab) && !can('view_costs')) || (NEEDS_BUYING.includes(tab) && !buying) ? (
         <Card><Empty icon="lock" title={t('rep.costsTitle')}>{t('rep.costsText')}</Empty></Card>
       ) : (
         <>
+          {tab === 'income' && <IncomeReport />}
+          {tab === 'balance' && <BalanceReport />}
           {tab === 'profit' && <ProfitReport />}
           {tab === 'technicians' && <TechniciansReport />}
           {tab === 'fleet' && <FleetReport />}

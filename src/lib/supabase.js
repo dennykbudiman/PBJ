@@ -131,6 +131,7 @@ export function errorText(error, t) {
 
 // Messages with a number or name in the middle; the captured part is passed on as {n}.
 const DB_PATTERNS = [
+  [/^The invoices matched to this line add up to more \(Rp ([\d.]+)\)$/, 'dbp.matchedMore'],   // 168
   [/^Only ([\d.,]+) delivered on this line can still be returned$/, 'db:returnLeft'],
   [/^Numbers can only move forward \(current next number: (\d+)\)$/, 'db:numbersForward'],
   [/^Unknown time zone "(.+)"\. Use a name like/, 'db:unknownTz'],
