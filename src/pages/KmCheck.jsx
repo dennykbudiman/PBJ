@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Page } from '../components/Layout'
 import { Empty, Notice, PageHead } from '../components/ui'
-import { KmCheckButtons, KmMarks, KmPhotoLink, PhotoTaken } from '../components/KmReadings'
+import { KmCheckButtons, KmMarkLine, KmMarks, KmPhotoLink, PhotoTaken } from '../components/KmReadings'
 import { useAuth } from '../context/AuthContext'
 import { useShop } from '../context/ShopContext'
 import { useT } from '../lib/i18n'
@@ -11,6 +11,7 @@ import { fmtDateTime, km, num } from '../lib/format'
 
 // /km-check (158): the big km rises drivers confirmed on the QR page, for the advisor to look at the photo; 164: also km
 // from another phone and with an old photo.
+// 165: below it, the last marks on every truck's km: who, when and what was changed.
 // Right keeps the km; Wrong takes the truck back to its highest other km.
 export default function KmCheck() {
   const { t, lang } = useT()
@@ -19,9 +20,11 @@ export default function KmCheck() {
   const [d, setD] = useState(null)
   const [error, setError] = useState(null)
   const [n, setN] = useState(0)
+  const [hist, setHist] = useState([])
   useEffect(() => {
     let live = true
     supabase.rpc('km_to_check').then(({ data, error: err }) => { if (live) { setD(data || { count: 0, list: [] }); setError(err || null) } })
+    supabase.rpc('km_mark_history').then(({ data }) => { if (live) setHist(data || []) })
     return () => { live = false }
   }, [n])
   return (
@@ -60,6 +63,18 @@ export default function KmCheck() {
                 <KmPhotoLink path={r.photo_path} title={`${r.plate} · ${km(r.km)}`} taken={r.taken_at} />
                 {can('edit_jobs') && <KmCheckButtons reading={r} onDone={() => setN((x) => x + 1)} />}
               </div>
+            </div>
+          ))}
+        </div>
+      )}
+      {hist.length > 0 && (
+        <div className="card" style={{ marginTop: 12 }}>
+          <b>{t('p165.title')}</b>
+          <div className="small muted" style={{ margin: '2px 0 8px' }}>{t('p165.sub')}</div>
+          {hist.map((m) => (
+            <div key={m.seq} className="trow">
+              <span><Link className="rowlink" to={`/customers/vehicles/${m.vehicle_id}`}><b>{m.plate}</b></Link> {km(m.km)}<span className="muted small"> · {m.driver}</span></span>
+              <span className="small"><KmMarkLine m={m} /></span>
             </div>
           ))}
         </div>

@@ -52,24 +52,36 @@ export function KmMarks({ reading: r }) {
   )
 }
 
-// Right / Wrong for a reading (people who book trucks in: edit_jobs)
+// Right / Wrong for a reading (people who book trucks in: edit_jobs). 165: once marked, only Owner/Admin can change it
+// (the database refuses it too).
 export function KmCheckButtons({ reading, onDone }) {
   const { t } = useT()
   const toast = useToast()
+  const ownerAdmin = useOwnerAdmin()
   const [busy, setBusy] = useState(null)
   async function mark(ok) {
     setBusy(ok ? 'ok' : 'wrong')
     const { error } = await supabase.rpc('km_reading_check', { p_id: reading.id, p_ok: ok })
     setBusy(null)
-    if (error) return toast(errorText(error, t), 'err')
+    if (error) toast(errorText(error, t), 'err')   // (also when someone else marked it a moment ago: show their mark)
     onDone?.()
   }
+  if (reading.check_status && !ownerAdmin) return null
   return (
     <span className="row" style={{ gap: 6 }}>
       {reading.check_status !== 'ok' && <Button size="sm" loading={busy === 'ok'} disabled={!!busy} onClick={() => mark(true)}>{t('u158.hist.markOk')}</Button>}
       {reading.check_status !== 'wrong' && <Button size="sm" variant="danger" loading={busy === 'wrong'} disabled={!!busy} onClick={() => mark(false)}>{t('u158.hist.markWrong')}</Button>}
     </span>
   )
+}
+
+// 165: who marked it and when; a changed mark says from what to what
+export function KmMarkLine({ m }) {
+  const { t, lang } = useT()
+  const { timezone } = useShop()
+  const word = (s) => (s === 'ok' ? t('u158.hist.markOk') : s === 'wrong' ? t('u158.hist.markWrong') : t('p165.none'))
+  const v = { to: word(m.mark), from: word(m.was), who: m.marked_by || t('p165.someone'), when: fmtDateTime(m.marked_at, lang, timezone) }
+  return <>{t(m.was ? 'p165.changed' : 'p165.marked', v)}</>
 }
 
 // 158: on the vehicle page, the km the drivers sent with the truck's QR (newest first), with the photo and the check.
@@ -83,6 +95,7 @@ export default function KmReadings({ vehicle, onChanged }) {
   const toast = useToast()
   const [confirm, confirmEl] = useConfirm()
   const [rows, setRows] = useState(null)
+  const [marks, setMarks] = useState([])   // 165: every mark on this truck's km, newest first
   const [all, setAll] = useState(false)
   const [qr, setQr] = useState(undefined)   // undefined loading · null none · { paused_at, paused_by }
   const [busy, setBusy] = useState(false)
@@ -90,6 +103,7 @@ export default function KmReadings({ vehicle, onChanged }) {
   const hasQr = vehicle.status === 'active' && !['DA0001', 'DA9999SP'].includes(String(vehicle.plate || '').replace(/\s/g, '').toUpperCase())
 
   const load = useCallback(async () => {
+    supabase.rpc('km_mark_history', { p_vehicle: vehicle.id }).then(({ data }) => setMarks(data || []))
     const { data, error } = await supabase.from('vehicle_km_readings')
       .select('id, km, prev_km, prev_at, driver_name, read_at, photo_path, flagged, check_status, checked_at, new_phone, old_photo, taken_at')
       .eq('vehicle_id', vehicle.id).order('read_at', { ascending: false }).order('id').limit(200)
@@ -165,8 +179,9 @@ export default function KmReadings({ vehicle, onChanged }) {
                     : !r.check_status ? <KmMarks reading={r} />
                     : r.flagged || r.new_phone || r.old_photo ? <> <Badge color="green">{t('u158.hist.ok')}</Badge></> : null}
                   <span className="muted small kmrow-taken"><PhotoTaken at={r.taken_at} /></span>
+                  {marks.filter((m) => m.reading_id === r.id).map((m) => <span key={m.seq} className="muted small kmrow-taken"><KmMarkLine m={m} /></span>)}
                 </span>
-                {/* any reading can be marked Salah (Benar only matters for flagged ones) */}
+                {/* any reading can be marked Salah (Benar only matters for flagged ones); once marked, Owner/Admin only (165) */}
                 {canCheck && <KmCheckButtons reading={r} onDone={() => { load(); onChanged?.() }} />}
               </div>
             ))}
